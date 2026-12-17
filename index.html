@@ -589,8 +589,8 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <div class="module" id="mod-up" style="--c:#83A5B1"><div class="modhead"><h1>Upload Data</h1><div>Upload semua data dari sini. Klik <b>Pilih file</b> atau tarik file ke kotaknya. Data langsung dipakai di menu terkait. <b id="upCount"></b></div></div>
 <main><div class="upgrid" id="upGrid"></div>
 <div id="pbDrop" hidden><span id="pbStatus"></span><input type="file" id="pbFile" accept=".xlsx,.xlsm" hidden></div></main></div>
-<div class="module" id="mod-lh" style="--c:#C9A227"><div class="modhead"><h1>Progress LHPP</h1><div>Upload 3 gambar per area (HSI, DATIN, WIFI). Klik kotak atau tarik gambar ke kotaknya, lalu tekan <b>Kirim ke Google Sheet</b>.</div></div>
-<main class="lh-main"><div class="lh-bar"><button class="btn" id="lhSend" type="button">&#11014; Kirim ke Google Sheet</button><button class="btn ghost" id="lhClear" type="button">Kosongkan</button><span id="lhStat" class="muted"></span><a class="lh-link" href="https://docs.google.com/spreadsheets/d/1g2rdZqcDF-Kdlt3Vkuu1BKLGwcflopsoFptiPpQWtg0/edit" target="_blank" rel="noopener">Buka Google Sheet &#8599;</a></div>
+<div class="module" id="mod-lh" style="--c:#C9A227"><div class="modhead"><h1>Progress LHPP</h1><div>Upload 3 gambar per area (HSI, DATIN, WIFI), pilih <b>bulan</b> yang mau di-update di Google Sheet untuk setiap gambar, lalu tekan <b>Kirim ke Google Sheet</b>.</div></div>
+<main class="lh-main"><div class="lh-bar"><button class="btn" id="lhSend" type="button">&#11014; Kirim ke Google Sheet</button><button class="btn ghost" id="lhClear" type="button">Kosongkan</button><label class="lh-all">Bulan untuk semua gambar<select id="lhAll"></select></label><span id="lhStat" class="muted"></span><a class="lh-link" href="https://docs.google.com/spreadsheets/d/1g2rdZqcDF-Kdlt3Vkuu1BKLGwcflopsoFptiPpQWtg0/edit" target="_blank" rel="noopener">Buka Google Sheet &#8599;</a></div>
 <div id="lhGrid"></div>
 <details class="lh-set"><summary>Pengaturan koneksi Google Sheet</summary><label>URL Web App Google Apps Script<input id="lhUrl" placeholder="https://script.google.com/macros/s/.../exec"></label><button class="btn ghost" id="lhSaveUrl" type="button">Simpan</button></details></main></div>
 <div class="module" id="mod-m3" style="--c:#E085A1"><div class="modhead"><h1>TTR FFG HSI</h1></div><main><div id="pb-m3"></div><div id="gd-m3"></div></main></div>
@@ -3080,6 +3080,7 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
 .lh-slot.ok{border-style:solid;border-color:#4C9A5A}
 .lh-slot.err{border-style:solid;border-color:#D9534F}
 .lh-x{position:absolute;top:6px;right:8px;border:0;background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;font-weight:700;color:#999}
+.lh-m{margin-top:8px;padding:6px 8px;border:1px solid #D8CFA8;border-radius:8px;font:inherit;font-size:13px;background:#fff}.lh-m.need{border-color:#D9534F;box-shadow:0 0 0 2px rgba(217,83,79,.2)}.lh-all{display:flex;align-items:center;gap:6px;font-size:13px}.lh-all select{padding:8px;border:1px solid #ccc;border-radius:8px;font:inherit}
 .lh-set{margin-top:10px;font-size:13px}.lh-set label{display:block;margin:8px 0}.lh-set input{width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;margin-top:4px}
 </style>
 <script>
@@ -3088,6 +3089,8 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
   var DEFAULT_URL='';
   var AREAS=[['AREA1','AREA1 SUMATERA'],['AREA2','AREA2 JABOTABEK JABAR'],['AREA3','AREA3 JAWA BALI'],['AREA4','AREA4 PAMASUKA']];
   var PRODS=['HSI','DATIN','WIFI'];
+  var MONTHS=['JAN','FEB','MAR','APR','MEI','JUN','JUL','AGT','SEP','OKT','NOV','DES'];
+  var MOPT='<option value="">Pilih bulan...</option>'+MONTHS.map(function(m){return '<option value="'+m+'">'+m+'</option>';}).join('');
   var files={};
   function $(i){return document.getElementById(i);}
   function url(){try{return localStorage.getItem('lhppUrl')||DEFAULT_URL;}catch(e){return DEFAULT_URL;}}
@@ -3096,12 +3099,13 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
     AREAS.forEach(function(a){
       h+='<div class="lh-area"><h3>'+a[1]+'</h3><div class="lh-row">';
       PRODS.forEach(function(p){var k=a[0]+'|'+p;
-        h+='<div class="lh-slot" data-k="'+k+'"><div class="lh-p">'+p+'</div><div class="lh-b">Klik atau tarik gambar ke sini</div><div class="lh-s"></div><input type="file" accept="image/*" hidden></div>';});
+        h+='<div class="lh-slot" data-k="'+k+'"><div class="lh-p">'+p+'</div><div class="lh-b">Klik atau tarik gambar ke sini</div><div class="lh-s"></div><select class="lh-m" hidden>'+MOPT+'</select><input type="file" accept="image/*" hidden></div>';});
       h+='</div></div>';});
     g.innerHTML=h;
     Array.prototype.forEach.call(g.querySelectorAll('.lh-slot'),function(el){
       var inp=el.querySelector('input');
-      el.addEventListener('click',function(e){if(e.target.classList.contains('lh-x'))return;inp.click();});
+      var ms=el.querySelector('.lh-m'); ms.addEventListener('click',function(e){e.stopPropagation();}); ms.addEventListener('change',function(){ms.classList.toggle('need',!ms.value);});
+      el.addEventListener('click',function(e){if(e.target.classList.contains('lh-x')||e.target.classList.contains('lh-m'))return;inp.click();});
       inp.addEventListener('change',function(){if(inp.files[0])setFile(el,inp.files[0]);inp.value='';});
       el.addEventListener('dragover',function(e){e.preventDefault();el.classList.add('over');});
       el.addEventListener('dragleave',function(){el.classList.remove('over');});
@@ -3114,12 +3118,12 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
     var k=el.getAttribute('data-k'); files[k]=f; el.classList.remove('ok','err');
     var r=new FileReader(); r.onload=function(){
       el.querySelector('.lh-b').innerHTML='<img alt="">'; el.querySelector('img').src=r.result;
-      el.querySelector('.lh-s').textContent=f.name;
+      el.querySelector('.lh-s').textContent=f.name; var ms=el.querySelector('.lh-m'); ms.hidden=false; if(!ms.value&&$('lhAll').value)ms.value=$('lhAll').value; ms.classList.toggle('need',!ms.value); if(!ms.value){ms.focus();status('Pilih bulan untuk gambar '+k.replace('|',' ')+'.');}
       if(!el.querySelector('.lh-x')){var x=document.createElement('button');x.type='button';x.className='lh-x';x.textContent='\u00d7';x.onclick=function(ev){ev.stopPropagation();clearSlot(el);};el.appendChild(x);}
       summary();
     }; r.readAsDataURL(f);
   }
-  function clearSlot(el){var k=el.getAttribute('data-k');delete files[k];el.classList.remove('ok','err');el.querySelector('.lh-b').textContent='Klik atau tarik gambar ke sini';el.querySelector('.lh-s').textContent='';var x=el.querySelector('.lh-x');if(x)x.remove();summary();}
+  function clearSlot(el){var k=el.getAttribute('data-k');delete files[k];el.classList.remove('ok','err');el.querySelector('.lh-b').textContent='Klik atau tarik gambar ke sini';el.querySelector('.lh-s').textContent='';var ms=el.querySelector('.lh-m');ms.hidden=true;ms.value='';ms.classList.remove('need');var x=el.querySelector('.lh-x');if(x)x.remove();summary();}
   function summary(){var n=Object.keys(files).length;var s=$('lhSummary');if(s)s.textContent=n?n+' dari 12 gambar siap dikirim':'';}
   function status(t){var s=$('lhStat');if(s)s.textContent=t;}
   function shrink(f){return new Promise(function(res,rej){var img=new Image();var u=URL.createObjectURL(f);img.onload=function(){var m=2000,w=img.width,h=img.height,sc=Math.min(1,m/Math.max(w,h));var c=document.createElement('canvas');c.width=Math.round(w*sc);c.height=Math.round(h*sc);var x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);res(c.toDataURL('image/jpeg',0.88).split(',')[1]);};img.onerror=rej;img.src=u;});}
@@ -3127,16 +3131,18 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
     var U=url(); var keys=Object.keys(files);
     if(!U){status('URL Web App belum diisi. Buka Pengaturan koneksi di bawah.');$('mod-lh').querySelector('.lh-set').open=true;return;}
     if(!keys.length){status('Belum ada gambar yang dipilih.');return;}
+    var miss=keys.filter(function(k){var m=document.querySelector('.lh-slot[data-k="'+k+'"] .lh-m');m.classList.toggle('need',!m.value);return !m.value;});
+    if(miss.length){status('Pilih bulan dulu untuk: '+miss.map(function(k){return k.replace('|',' ');}).join(', ')+'.');return;}
     var btn=$('lhSend'); btn.disabled=true; var done=0, fail=0;
     var chain=Promise.resolve();
     keys.forEach(function(k){chain=chain.then(function(){
-      var el=document.querySelector('.lh-slot[data-k="'+k+'"]'); var pa=k.split('|');
-      status('Mengirim '+pa[0]+' '+pa[1]+' ('+(done+fail+1)+'/'+keys.length+')...');
+      var el=document.querySelector('.lh-slot[data-k="'+k+'"]'); var pa=k.split('|'); var bln=el.querySelector('.lh-m').value;
+      status('Mengirim '+pa[0]+' '+pa[1]+' '+bln+' ('+(done+fail+1)+'/'+keys.length+')...');
       return shrink(files[k]).then(function(b64){
-        return fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({area:pa[0],produk:pa[1],nama:files[k].name,mime:'image/jpeg',data:b64})});
+        return fetch(U,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({area:pa[0],produk:pa[1],bulan:bln,nama:files[k].name,mime:'image/jpeg',data:b64})});
       }).then(function(r){return r.json();}).then(function(j){
         if(!j||!j.ok)throw new Error((j&&j.error)||'gagal');
-        done++; el.classList.add('ok'); el.querySelector('.lh-s').textContent='Terkirim ke Google Sheet';
+        done++; el.classList.add('ok'); el.querySelector('.lh-s').textContent='Terkirim ke Google Sheet ('+bln+')';
       }).catch(function(e){fail++; el.classList.add('err'); el.querySelector('.lh-s').textContent='Gagal: '+e.message;});
     });});
     chain.then(function(){btn.disabled=false; status(done+' gambar terkirim'+(fail?', '+fail+' gagal':'')+'.'); if(!fail){files={};summary();}});
@@ -3146,6 +3152,8 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
     $('lhSend').onclick=send;
     $('lhClear').onclick=function(){Array.prototype.forEach.call(document.querySelectorAll('.lh-slot'),clearSlot);status('');};
     $('lhUrl').value=url();
+    $('lhAll').innerHTML=MOPT.replace('Pilih bulan...','-');
+    $('lhAll').onchange=function(){var v=this.value;if(!v)return;Array.prototype.forEach.call(document.querySelectorAll('.lh-slot .lh-m'),function(m){m.value=v;m.classList.remove('need');});};
     $('lhSaveUrl').onclick=function(){try{localStorage.setItem('lhppUrl',$('lhUrl').value.trim());}catch(e){}status('URL tersimpan.');};
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
