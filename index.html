@@ -519,7 +519,7 @@ body.dark .lg-theme{background:rgba(255,255,255,.08);border-color:rgba(255,255,2
 .pv-ed:hover{background:rgba(255,214,0,.22);box-shadow:0 0 0 1px rgba(230,160,0,.6)}
 .pv-ed:focus{background:rgba(255,255,255,.85);box-shadow:0 0 0 2px #2F80ED;color:inherit}
 body.dark .pv-bar{background:#14261c;color:#e8f1ea}
-</style>
+.pp-pb{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;margin-top:12px;font-size:13px;font-weight:600}.pp-pb input{width:auto!important;margin:0}</style>
 </head>
 <body>
 <script>try{if(localStorage.getItem('rapsarip.theme')==='dark'){document.body.classList.add('dark');document.documentElement.classList.add('dark');}}catch(e){}</script>
@@ -692,6 +692,13 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     var byB = {}; rows.forEach(function (r) { if (r.br === '(TIDAK TERMAPPING)') return; (byB[r.br] = byB[r.br] || []).push(r); });
     var minPi = +($('ppMinPi').value || 0);
     var br = Object.keys(byB).map(function (b) { var a = agg(byB[b]); a.name = b; a.rows = byB[b]; return a; }).filter(function (b) { return b.pi >= minPi; }).sort(function (a, b) { return a.real - b.real || b.pi - a.pi; });
+    var progDetail = null, pb = pbInfo();
+    if (pb) { // realisasi dari Performansi Prabag
+      N.realDetail = N.real; N.real = pb.tot.Real; tgt = pb.tgt || tgt; N.ach = pb.tot.Ach != null ? pb.tot.Ach : N.real / tgt * 100;
+      AREAS.forEach(function (k) { var x = pb.area[k]; if (x && x.Real != null) { area[k].realDetail = area[k].real; area[k].real = x.Real; } });
+      br.forEach(function (b) { var x = pb.br[key(b.name)]; b.realDetail = b.real; if (x && x.Real != null) { b.real = x.Real; b.pbOk = 1; } });
+      br.sort(function (a, b) { return a.real - b.real || b.pi - a.pi; });
+    }
     var b5 = br.slice(0, 5), prevFM = prevFmLabel(cur);
     b5.forEach(function (b) {
       b.prev = prevFM && H.branch[prevFM] ? H.branch[prevFM][key(b.name)] : null;
@@ -704,9 +711,21 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     B5.subPel = cnt(b5fo.filter(function (r) { return r.kk === 'PEL'; }), function (r) { return r.sub || '(TANPA KODE)'; });
     B5.subTek = cnt(b5fo.filter(function (r) { return r.kk === 'TEK'; }), function (r) { return r.sub || '(TANPA KODE)'; });
     var set = {}; rows.forEach(function (r) { if ((r.g === 'FO' && r.sub === 'PENDING') || (r.g === 'SALDO' && !r.bima)) set[r.id] = 1; }); b5rows.forEach(function (r) { if (r.g !== 'PS') set[r.id] = 1; });
-    var progN = Object.keys(set).length, progReal = pc(N.ps + progN, N.pi);
+    var progN = Object.keys(set).length, progReal = pb ? Math.min(100, N.real + (pc(N.ps + progN, N.pi) - N.realDetail)) : pc(N.ps + progN, N.pi);
     var pending = fo.filter(function (r) { return r.sub === 'PENDING'; }).length;
-    return { cur: cur, tgt: tgt, N: N, topPel: topPel, topTek: topTek, area: area, br: br, b5: b5, B5: B5, prevFM: prevFM, progN: progN, progReal: progReal, progAch: progReal / tgt * 100, pending: pending, cutoff: $('ppCut').value.trim() };
+    return { cur: cur, tgt: tgt, N: N, topPel: topPel, topTek: topTek, area: area, br: br, b5: b5, B5: B5, prevFM: prevFM, pb: pb, pbSig: pbSig(), progN: progN, progReal: progReal, progAch: progReal / tgt * 100, pending: pending, cutoff: $('ppCut').value.trim() };
+  }
+  function pbData() { try { var d = window.__prabag && window.__prabag.get(); return d && d.groups && d.groups.pspi ? d : null; } catch (e) { return null; } }
+  function pbSig() { var d = pbData(); return d ? d.file + '|' + d.at : ''; }
+  function pbInfo() {
+    var d = pbData(); if (!d || ($('ppUsePb') && !$('ppUsePb').checked)) return null;
+    var tot = null, area = {}, br = {}, ts = [];
+    d.rows.forEach(function (r) { var v = r.vals.pspi; if (!v) return;
+      if (r.level === 'total') tot = v; else if (r.level === 'area') { var m = /^(\d)/.exec(r.name); if (m) area['AREA ' + m[1]] = v; } else if (r.level === 'branch') br[key(r.name)] = v;
+      if (v.Real != null && v.Ach) ts.push(v.Real / v.Ach * 100); });
+    if (!tot || tot.Real == null) return null;
+    ts.sort(function (a, b) { return a - b; }); var tg = tot.Ach ? tot.Real / tot.Ach * 100 : (ts.length ? ts[Math.floor(ts.length / 2)] : null);
+    return { file: d.file, at: d.at, tot: tot, area: area, br: br, tgt: tg ? Math.round(tg * 100) / 100 : null };
   }
   function prevFmLabel(cur) { var ks = Object.keys(H.branch || {}).filter(function (k) { return /^FM/i.test(k) && k !== cur; }); return ks.length ? ks[ks.length - 1] : null; }
   function weeklyPrev(cur) { return H.weekly.filter(function (w) { return w.l !== cur; }).slice(-5); }
@@ -775,6 +794,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     EV = compute(); var E = EV, N = E.N;
     if (!TX) TX = autoTexts(E);
     $('ppRes').hidden = false;
+    var pbs = $('ppPbSt'); if (pbs) { var dd = pbData(); pbs.innerHTML = E.pb ? '&#9989; Realisasi (Real/Ach nasional, area, branch) dari <b>' + esc(E.pb.file) + '</b> · diupload ' + esc(E.pb.at) + ' · target ' + f2(E.tgt) + '%. Jumlah order dan kendala tetap dari detail.' : dd ? 'Realisasi dihitung dari detail (PS ÷ PI). Centang untuk memakai Performansi Prabag.' : 'Belum ada Performansi Prabag. Realisasi dihitung dari detail (PS ÷ PI). Upload Performansi Prabag lewat menu Upload Data untuk memakai realisasi resmi.'; }
     $('ppKpi').innerHTML = [['PI', fN(N.pi)], ['PS (PS/PI)', fN(N.ps) + ' · ' + f2(N.real) + '%'], ['Ach (target ' + E.tgt + '%)', f2(N.ach) + '%'], ['Saldo PI', fN(N.saldo) + ' · ' + f2(pc(N.saldo, N.pi)) + '%'], ['FO', fN(N.fo) + ' · ' + f2(pc(N.fo, N.pi)) + '%'], ['FO Pelanggan / Teknik / Lainnya', N.pel + ' / ' + N.tek + ' / ' + N.lain]]
       .map(function (x) { return '<div class="od-kpi"><b>' + esc(x[1]) + '</b><span>' + esc(x[0]) + '</span></div>'; }).join('');
     var wk = weeklyPrev(E.cur);
@@ -935,6 +955,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
   }
   function buildPPT() {
     if (!EV) return toast('Upload detail dulu', true);
+    if (EV.pbSig !== pbSig() && !PV) render();
     try {
       var E = EV, files;
       if (PV) { files = {}; Object.keys(PV.files).forEach(function (k) { files[k] = PV.files[k]; }); Object.keys(PV.docs).forEach(function (k) { files[k] = fflate.strToU8(new XMLSerializer().serializeToString(PV.docs[k])); }); }
@@ -1158,6 +1179,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
   }
   function openPreview() {
     if (!EV) return toast('Upload detail dulu', true);
+    if (EV.pbSig !== pbSig()) render();
     try {
       if (!PV) { var files = makeFiles(); PV = { files: files, docs: {}, urls: {}, charts: [], dirty: false };
         Object.keys(files).filter(function (k) { return /^ppt\/slides\/slide\d+\.xml$/.test(k); }).forEach(function (k) { PV.docs[k] = new DOMParser().parseFromString(fflate.strFromU8(files[k]), 'application/xml'); }); }
@@ -1244,7 +1266,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     dz.addEventListener('dragover', function (e) { e.preventDefault(); dz.classList.add('over'); });
     dz.addEventListener('dragleave', function () { dz.classList.remove('over'); });
     dz.addEventListener('drop', function (e) { e.preventDefault(); dz.classList.remove('over'); upload(e.dataTransfer.files[0]); });
-    ['ppTgt', 'ppLabel', 'ppMinPi'].forEach(function (id) { $(id).addEventListener('change', function () { TX = null; render(); }); });
+    ['ppTgt', 'ppLabel', 'ppMinPi', 'ppUsePb'].forEach(function (id) { $(id).addEventListener('change', function () { TX = null; render(); }); });
     $('ppTgt').value = H.target || 95;
     $('ppReset').addEventListener('click', function () { if (!EV) return; TX = null; render(); toast('Teks dikembalikan ke versi otomatis'); });
     $('ppPpt').addEventListener('click', buildPPT);
@@ -1669,7 +1691,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <label>Bulan (untuk FM)<input id="ppMonth" placeholder="DES"></label>
 <label>Target PS/PI (%)<input id="ppTgt" type="number" step="0.1" value="95"></label>
 <label>Min. PI branch bottom 5<input id="ppMinPi" type="number" value="0"></label>
-</div></div></div>
+</div><label class="pp-pb"><input type="checkbox" id="ppUsePb" checked> Pakai realisasi dari Performansi Prabag</label><div class="pp-st muted" id="ppPbSt"></div></div></div>
 <div id="ppRes" hidden>
 <div class="od-kpis pp-kpis" id="ppKpi"></div>
 <div class="pp-grid"><div><div class="od-tl">Realisasi PS/PI per Area (%)</div><div class="scroll" id="ppArea"></div></div><div><div class="od-tl">Bottom 5 Branch</div><div class="scroll" id="ppBot"></div></div></div>
