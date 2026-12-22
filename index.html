@@ -376,7 +376,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <script id="cloud-sync">
 /* rapsarip cloud: login Supabase + sinkron data browser (IndexedDB/localStorage) ke Supabase Storage */
 (function(){
-  var SB_URL='__SB_URL__', SB_KEY='__SB_KEY__', BUCKET='rapsarip-data';
+  var SB_URL='https://gfvoqdegegqinethotxr.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdmdm9xZGVnZWdxaW5ldGhvdHhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MTUwMjcsImV4cCI6MjExMzQ5MTAyN30.mgWbIimA1Kp696nwMIJYUUhHzsjNHpwRY5fiodEZWcM', BUCKET='rapsarip-data';
   if(SB_URL.indexOf('__')===0)return; // belum dikonfigurasi: pakai login lama
   var SES='rapsarip.sb', META='rapsarip.syncMeta', IDBNAME='dashOperation';
   var LS_SKIP={'rapsarip.sb':1,'rapsarip.syncMeta':1};
