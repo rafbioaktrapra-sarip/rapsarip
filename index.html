@@ -598,11 +598,12 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <div class="od-card"><div class="od-type"><div class="od-tl">1. Pilih jenis detail</div><div class="od-chips" id="odTypes"><button type="button" data-t="Detail Open">Detail Open</button><button type="button" data-t="Detail Close">Detail Close</button><button type="button" data-t="Detail SQM">Detail SQM</button><button type="button" data-t="Detail Outstanding Saldo">Detail Outstanding Saldo</button></div></div><div class="od-tl">2. Upload file</div><div id="odDrop" class="od-drop"><b>Klik atau tarik file detail ke sini</b><div class="muted">.txt (pemisah |), .csv, atau .xlsx. File ratusan MB tetap bisa, tunggu progresnya.</div></div><input type="file" id="odFile" accept=".txt,.csv,.tsv,.xlsx,.xlsm,.xls" hidden>
 <div id="odProg" class="od-prog" hidden><div class="od-bar"><div id="odBar"></div></div><span id="odProgTxt"></span></div></div>
 <div id="odRes" hidden>
-<div class="od-card"><div class="od-kpis" id="odKpis"></div>
-<div class="od-filter"><label>Area<select id="odArea"></select></label><label>Branch<select id="odBranch"></select></label><span id="odSel" class="muted"></span></div>
-<div class="od-btns"><button class="btn" id="odXlsx" type="button">&#11015; Download Excel</button><button class="btn ghost" id="odTxt" type="button">&#11015; Download TXT (pipe |)</button><label class="od-chk"><input type="checkbox" id="odSplit"> Tambah sheet per branch terpilih (Excel)</label></div>
-<div class="muted od-note" id="odNote"></div></div>
-<div class="od-card"><h3>Jumlah tiket per Branch</h3><div class="od-tbl" id="odTbl"></div></div>
+<div class="od-card"><div class="od-kpis" id="odKpis"></div></div>
+<div class="od-card"><div class="od-h"><h3>3. Pilih kolom yang diambil</h3><span class="muted" id="odColInfo"></span><input id="odColSearch" class="od-in" placeholder="Cari kolom..."><button class="btn ghost sm" id="odColAll" type="button">Pilih semua</button><button class="btn ghost sm" id="odColNone" type="button">Kosongkan</button></div><div class="od-cols" id="odCols"></div></div>
+<div class="od-card"><div class="od-h"><h3>4. Filter isi kolom</h3><button class="btn ghost sm" id="odAddF" type="button">&#65291; Tambah filter</button></div><div id="odFilters"></div><div class="muted od-note">Tanpa filter, semua baris diambil. Beberapa filter digabung dengan DAN (baris harus memenuhi semua filter).</div></div>
+<div class="od-card"><div class="od-btns"><button class="btn" id="odApply" type="button">&#128269; Terapkan &amp; lihat hasil</button><button class="btn" id="odXlsx" type="button">&#11015; Download Excel</button><button class="btn ghost" id="odTxt" type="button">&#11015; Download TXT (pipe |)</button><label class="od-chk"><input type="checkbox" id="odSplit"> Tambah sheet per BRANCH (Excel)</label></div>
+<div class="muted od-note" id="odNote"></div><div class="od-prev" id="odPrev"></div></div>
+<div class="od-card"><h3>Jumlah tiket per Branch (file asli)</h3><div class="od-tbl" id="odTbl"></div></div>
 </div>
 </main></div>
 <div class="module" id="mod-m3" style="--c:#E085A1"><div class="modhead"><h1>TTR FFG HSI</h1></div><main><div id="pb-m3"></div><div id="gd-m3"></div></main></div>
@@ -3183,88 +3184,136 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
 .od-kpi{background:#F4F7FC;border-radius:12px;padding:12px}.od-kpi b{display:block;font-size:20px;color:#2B3440}.od-kpi span{font-size:12px;color:#6B7280}
 .od-filter{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:12px}.od-filter label{display:flex;flex-direction:column;font-size:12px;gap:4px}.od-filter select{padding:8px;border:1px solid #ccc;border-radius:8px;font:inherit;min-width:220px}
 .od-btns{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.od-btns .od-chk{font-size:13px;display:flex!important;flex-direction:row!important;gap:6px;align-items:center;margin:0}.od-chk input{width:auto!important;margin:0}.od-note{margin-top:8px;font-size:12px}
+.od-h{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.od-h h3{margin:0;margin-right:auto}.od-in{padding:7px 10px;border:1px solid #ccc;border-radius:8px;font:inherit;font-size:13px}.btn.sm{padding:6px 12px;font-size:12px}
+.od-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 12px;max-height:260px;overflow:auto;font-size:13px}.od-cols label{display:flex!important;flex-direction:row!important;gap:6px;align-items:center;margin:0;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.od-cols input{width:auto!important;margin:0}.od-cols .add{color:#2F5878;font-weight:700}
+.od-f{border:1px solid #DDE5F0;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#FAFCFF}.od-f-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.od-f select{padding:7px;border:1px solid #ccc;border-radius:8px;font:inherit;font-size:13px;min-width:200px}.od-f .x{margin-left:auto;border:0;background:none;color:#B33;font-weight:700;cursor:pointer;font-size:13px}
+.od-vals{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px;max-height:200px;overflow:auto;font-size:12.5px;margin-top:8px}.od-vals label{display:flex!important;flex-direction:row!important;gap:6px;align-items:center;margin:0;cursor:pointer}.od-vals input{width:auto!important;margin:0}.od-vals small{color:#8A94A6;margin-left:auto}
+.od-prev{margin-top:12px;overflow:auto;max-height:360px}.od-prev table{border-collapse:collapse;font-size:12px;white-space:nowrap}.od-prev th,.od-prev td{border:1px solid #E5EAF2;padding:4px 8px}.od-prev th{background:#F1F5FB;position:sticky;top:0}
 .od-tbl{max-height:420px;overflow:auto}.od-tbl table{width:100%;border-collapse:collapse;font-size:13px}.od-tbl th,.od-tbl td{padding:6px 10px;border-bottom:1px solid #EEF1F6;text-align:left}.od-tbl th{position:sticky;top:0;background:#fff}.od-tbl td.n{text-align:right}
 </style>
 <script>
-/* Detail Adjustment: tambah AREA/REGION/BRANCH/SA dari STO, filter, download */
+/* Detail Adjustment: pilih kolom, filter isi kolom, tambah AREA/REGION/BRANCH/SA dari STO, download */
 (function(){
   var MAP={};
   try{var D=JSON.parse(document.getElementById('seed-data').textContent);Object.keys(D.sto||{}).forEach(function(k){var v=D.sto[k];MAP[k.toUpperCase()]=[v[3]||'',v[2]||'',v[1]||'',v[0]||''];});}catch(e){}
-  var ADD=['AREA','REGION','BRANCH','SA'];
-  var st=null; var TYPE='';
+  var ADD=['AREA','REGION','BRANCH','SA'], MAXV=1500;
+  var st=null, TYPE='', FILTERS=[], fid=0;
   function $(i){return document.getElementById(i);}
+  function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];});}
   function fmt(n){return n.toLocaleString('id-ID');}
   function prog(p,t){$('odProg').hidden=false;$('odBar').style.width=Math.round(p*100)+'%';$('odProgTxt').textContent=t||'';}
-  function look(sto){var m=MAP[String(sto||'').trim().toUpperCase()];return m||['','','',''];}
+  function look(sto){var m=MAP[String(sto||'').trim().toUpperCase()];return m||['(TIDAK TERMAPPING)','','(TIDAK TERMAPPING)',''];}
   function splitLine(line,d){
     if(d!==','&&d!==';')return line.split(d);
     var out=[],f='',q=false;for(var i=0;i<line.length;i++){var c=line[i];if(q){if(c==='"'){if(line[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}else if(c==='"')q=true;else if(c===d){out.push(f);f='';}else f+=c;}out.push(f);return out;}
   function guessDelim(h){var best='|',n=-1;['|','\t',';',','].forEach(function(d){var c=h.split(d).length;if(c>n){n=c;best=d;}});return best;}
   function findSto(h){var u=h.map(function(x){return String(x).trim().toUpperCase();});var i=u.indexOf('STO');if(i<0)i=u.findIndex(function(x){return /(^|_)STO($|_)/.test(x)&&!/STATUS/.test(x);});return i;}
-  // baca file teks per potongan; cb(lineArray) per baris data
-  function streamText(file,onHeader,onRow,done){
-    var CH=8*1024*1024,pos=0,rest='',dec=new TextDecoder('utf-8'),hdr=null,d='|';
+  function streamText(file,label,onHeader,onRow,done){
+    var CH=8*1024*1024,pos=0,rest='',dec=new TextDecoder('utf-8'),hdr=null,d='|',stop=false;
     function next(){
+      if(stop)return;
       if(pos>=file.size){if(rest.trim()&&hdr)onRow(splitLine(rest.replace(/\r$/,''),d));done();return;}
       file.slice(pos,pos+CH).arrayBuffer().then(function(buf){
         pos+=CH; var txt=rest+dec.decode(buf,{stream:pos<file.size}); var lines=txt.split('\n'); rest=lines.pop();
         for(var i=0;i<lines.length;i++){var l=lines[i].replace(/\r$/,'');if(!l)continue;
-          if(!hdr){d=guessDelim(l);hdr=splitLine(l,d);onHeader(hdr,d);continue;} onRow(splitLine(l,d));}
-        prog(Math.min(pos,file.size)/file.size,'Membaca '+fmt(Math.round(Math.min(pos,file.size)/1048576))+' / '+fmt(Math.round(file.size/1048576))+' MB');
+          if(!hdr){d=guessDelim(l);hdr=splitLine(l,d);onHeader(hdr,d);continue;} if(onRow(splitLine(l,d))===false){stop=true;done();return;}}
+        prog(Math.min(pos,file.size)/file.size,label+' '+fmt(Math.round(Math.min(pos,file.size)/1048576))+' / '+fmt(Math.round(file.size/1048576))+' MB');
         setTimeout(next,0);
       }).catch(function(e){alert('Gagal membaca file: '+e.message);});
     }
     next();
   }
-  function isXlsx(f){return /\.xls[xm]?$/i.test(f.name);}
+  function full(r){var m=st.stoIdx>=0?look(r[st.stoIdx]):look('');var o=r.slice(0,st.header.length);while(o.length<st.header.length)o.push('');return o.concat(m);}
+  // ---------- tahap 1: baca & kumpulkan nilai unik ----------
   function analyze(file){
-    if(!TYPE){var c=$('odTypes');c.classList.add('need');$('odDrop').querySelector('b').textContent='Pilih jenis detail dulu di atas';return;}
-    st={type:TYPE,file:file,rows:0,unmapped:0,counts:{},areas:{},stoIdx:-1};
-    $('odRes').hidden=true;$('odNote').textContent='';
-    function onHeader(h,d){st.header=h;st.delim=d;st.stoIdx=findSto(h);}
-    function onRow(r){st.rows++;var m=st.stoIdx>=0?look(r[st.stoIdx]):['','','',''];if(!m[2]){st.unmapped++;m=['(TIDAK TERMAPPING)','','(TIDAK TERMAPPING)',''];}
-      var k=m[0]+'|'+m[2];st.counts[k]=(st.counts[k]||0)+1;st.areas[m[0]]=1;}
-    if(isXlsx(file)){
+    if(!TYPE){$('odTypes').classList.add('need');$('odDrop').querySelector('b').textContent='Pilih jenis detail dulu di atas';return;}
+    st={type:TYPE,file:file,rows:0,stoIdx:-1}; FILTERS=[];
+    $('odRes').hidden=true;$('odNote').textContent='';$('odPrev').innerHTML='';
+    function onHeader(h,d){st.header=h.map(function(x,i){return String(x).trim()||('KOLOM_'+(i+1));});st.delim=d;st.stoIdx=findSto(st.header);st.cols=st.header.concat(ADD);
+      st.dv=st.cols.map(function(){return new Map();});st.over=st.cols.map(function(){return false;});}
+    function onRow(r){st.rows++;var f=full(r);for(var c=0;c<f.length;c++){if(st.over[c])continue;var m=st.dv[c],v=f[c];m.set(v,(m.get(v)||0)+1);if(m.size>MAXV){st.over[c]=true;st.dv[c]=null;}}}
+    if(/\.xls[xm]?$/i.test(file.name)){
       prog(.1,'Membaca Excel...');
       file.arrayBuffer().then(function(buf){var wb=XLSX.read(buf,{type:'array',dense:true});var ws=wb.Sheets[wb.SheetNames.find(function(n){return /detail/i.test(n);})||wb.SheetNames[0]];
         var aoa=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''});st.kind='xlsx';st.aoa=aoa;onHeader(aoa[0]||[],'');for(var i=1;i<aoa.length;i++)onRow(aoa[i]);finish();}).catch(function(e){alert('Gagal membaca Excel: '+e.message);});
-    } else {st.kind='text';streamText(file,onHeader,onRow,finish);}
+    } else {st.kind='text';streamText(file,'Membaca',onHeader,onRow,finish);}
   }
   function finish(){
-    prog(1,'Selesai');
-    if(st.stoIdx<0){$('odNote').textContent='Kolom STO tidak ditemukan di header, jadi kolom tambahan tidak bisa diisi.';}
-    var br=Object.keys(st.counts).length;
-    $('odKpis').innerHTML=[['Jenis',st.type],['Total tiket',fmt(st.rows)],['Kolom asli',fmt(st.header.length)],['Branch',fmt(br)],['Tidak termapping',fmt(st.unmapped)]].map(function(k){return '<div class="od-kpi"><b>'+k[1]+'</b><span>'+k[0]+'</span></div>';}).join('');
-    var areas=Object.keys(st.areas).sort();
-    $('odArea').innerHTML='<option value="">Semua area</option>'+areas.map(function(a){return '<option>'+a+'</option>';}).join('');
-    fillBranch(); renderTbl(); $('odRes').hidden=false;
-    var s=$('odSummary'); if(s)s.textContent='Terakhir: '+st.type+' - '+st.file.name+' ('+fmt(st.rows)+' tiket)';
+    prog(1,'Selesai dibaca');
+    var bi=st.cols.length-2, br=st.dv[bi]?st.dv[bi].size:0, un=st.dv[bi]?(st.dv[bi].get('(TIDAK TERMAPPING)')||0):0;
+    $('odKpis').innerHTML=[['Jenis',st.type],['Total baris',fmt(st.rows)],['Kolom asli',fmt(st.header.length)],['Branch',fmt(br)],['STO tidak termapping',fmt(un)]].map(function(k){return '<div class="od-kpi"><b>'+esc(k[1])+'</b><span>'+k[0]+'</span></div>';}).join('');
+    if(st.stoIdx<0)$('odNote').textContent='Kolom STO tidak ditemukan, jadi AREA/REGION/BRANCH/SA berisi "(TIDAK TERMAPPING)".';
+    renderCols(); renderFilters(); renderTbl(); $('odRes').hidden=false;
+    var s=$('odSummary'); if(s)s.textContent='Terakhir: '+st.type+' - '+st.file.name+' ('+fmt(st.rows)+' baris)';
   }
-  function fillBranch(){var a=$('odArea').value;var bs=Object.keys(st.counts).filter(function(k){return !a||k.split('|')[0]===a;}).map(function(k){return k.split('|')[1];}).sort();
-    $('odBranch').innerHTML='<option value="">Semua branch</option>'+bs.map(function(b){return '<option>'+b+'</option>';}).join('');selInfo();}
-  function selCount(){var a=$('odArea').value,b=$('odBranch').value,n=0;Object.keys(st.counts).forEach(function(k){var p=k.split('|');if((!a||p[0]===a)&&(!b||p[1]===b))n+=st.counts[k];});return n;}
-  function selInfo(){var n=selCount();$('odSel').textContent=fmt(n)+' tiket terpilih';$('odXlsx').disabled=false;
-    $('odNote').textContent=n>300000?'Lebih dari 300.000 baris terlalu berat untuk Excel di browser. Pilih area/branch dulu, atau pakai Download TXT.':'';}
-  function renderTbl(){var ks=Object.keys(st.counts).sort(function(a,b){return st.counts[b]-st.counts[a];});
-    $('odTbl').innerHTML='<table><tr><th>Area</th><th>Branch</th><th style="text-align:right">Tiket</th></tr>'+ks.map(function(k){var p=k.split('|');return '<tr><td>'+p[0]+'</td><td>'+p[1]+'</td><td class="n">'+fmt(st.counts[k])+'</td></tr>';}).join('')+'</table>';}
-  function eachOut(onRow,done){ // baris + 4 kolom, sesuai filter
-    var a=$('odArea').value,b=$('odBranch').value;
-    function emit(r){var m=st.stoIdx>=0?look(r[st.stoIdx]):['','','',''];var area=m[2]?m[0]:'(TIDAK TERMAPPING)',bra=m[2]||'(TIDAK TERMAPPING)';
-      if((a&&area!==a)||(b&&bra!==b))return;onRow(r.concat([m[0],m[1],m[2],m[3]]),bra);}
-    if(st.kind==='xlsx'){for(var i=1;i<st.aoa.length;i++)emit(st.aoa[i]);done();}
-    else streamText(st.file,function(){},emit,done);
+  // ---------- kolom ----------
+  function renderCols(){var q=($('odColSearch').value||'').toUpperCase();
+    if(!st.sel)st.sel=st.cols.map(function(){return true;});
+    $('odCols').innerHTML=st.cols.map(function(c,i){if(q&&c.toUpperCase().indexOf(q)<0)return '';return '<label title="'+esc(c)+'"'+(i>=st.header.length?' class="add"':'')+'><input type="checkbox" data-c="'+i+'"'+(st.sel[i]?' checked':'')+'>'+esc(c)+'</label>';}).join('');
+    Array.prototype.forEach.call($('odCols').querySelectorAll('input'),function(x){x.onchange=function(){st.sel[+x.getAttribute('data-c')]=x.checked;colInfo();};});colInfo();}
+  function colInfo(){var n=st.sel.filter(Boolean).length;$('odColInfo').textContent=n+' dari '+st.cols.length+' kolom dipilih';}
+  function selIdx(){var o=[];st.sel.forEach(function(v,i){if(v)o.push(i);});return o;}
+  // ---------- filter ----------
+  function addFilter(){FILTERS.push({id:++fid,col:-1,vals:null,text:''});renderFilters();}
+  function renderFilters(){
+    var box=$('odFilters');
+    box.innerHTML=FILTERS.map(function(f){
+      var opt='<option value="-1">Pilih kolom...</option>'+st.cols.map(function(c,i){return '<option value="'+i+'"'+(f.col===i?' selected':'')+'>'+esc(c)+'</option>';}).join('');
+      var body='';
+      if(f.col>=0){
+        if(st.over[f.col]){body='<div style="margin-top:8px"><input class="od-in od-txt" style="width:100%" placeholder="Isi mengandung... (pisahkan dengan koma untuk beberapa nilai)" value="'+esc(f.text)+'"><div class="muted od-note">Kolom ini punya terlalu banyak nilai unik, jadi filternya pakai pencarian teks.</div></div>';}
+        else{var ents=Array.from(st.dv[f.col].entries()).sort(function(a,b){return b[1]-a[1];});
+          body='<div class="od-f-top" style="margin-top:8px"><input class="od-in od-vs" placeholder="Cari nilai..."><button class="btn ghost sm od-va" type="button">Centang semua</button><button class="btn ghost sm od-vn" type="button">Hapus centang</button><span class="muted od-vc"></span></div><div class="od-vals">'+
+            ents.map(function(e){var on=!f.vals||f.vals.has(e[0]);return '<label data-v="'+esc(e[0].toUpperCase())+'"><input type="checkbox" value="'+esc(e[0])+'"'+(on?' checked':'')+'>'+(e[0]===''?'<i>(kosong)</i>':esc(e[0]))+'<small>'+fmt(e[1])+'</small></label>';}).join('')+'</div>';}
+      }
+      return '<div class="od-f" data-f="'+f.id+'"><div class="od-f-top"><b>Kolom</b><select class="od-fc">'+opt+'</select><button class="x" type="button">Hapus filter</button></div>'+body+'</div>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('.od-f'),function(el){
+      var f=FILTERS.find(function(x){return x.id===+el.getAttribute('data-f');});
+      el.querySelector('.od-fc').onchange=function(){f.col=+this.value;f.vals=null;f.text='';renderFilters();};
+      el.querySelector('.x').onclick=function(){FILTERS=FILTERS.filter(function(x){return x!==f;});renderFilters();};
+      var t=el.querySelector('.od-txt'); if(t)t.oninput=function(){f.text=t.value;};
+      var vs=el.querySelector('.od-vals'); if(vs){
+        function sync(){var all=vs.querySelectorAll('input'),on=[];Array.prototype.forEach.call(all,function(i){if(i.checked)on.push(i.value);});f.vals=on.length===all.length?null:new Set(on);el.querySelector('.od-vc').textContent=on.length+' dari '+all.length+' nilai dicentang';}
+        Array.prototype.forEach.call(vs.querySelectorAll('input'),function(i){i.onchange=sync;});
+        el.querySelector('.od-vs').oninput=function(){var q=this.value.toUpperCase();Array.prototype.forEach.call(vs.querySelectorAll('label'),function(l){l.style.display=!q||l.getAttribute('data-v').indexOf(q)>=0?'':'none';});};
+        function setVisible(v){Array.prototype.forEach.call(vs.querySelectorAll('label'),function(l){if(l.style.display!=='none')l.querySelector('input').checked=v;});sync();}
+        el.querySelector('.od-va').onclick=function(){setVisible(true);};el.querySelector('.od-vn').onclick=function(){setVisible(false);};
+        sync();
+      }
+    });
   }
-  function base(){return st.type.replace(/ /g,'_')+'_'+st.file.name.replace(/\.[^.]+$/,'').replace(/[^\w.-]+/g,'_')+($('odBranch').value?'_'+$('odBranch').value:($('odArea').value?'_'+$('odArea').value:''))+'_Mapping_STO';}
+  function matcher(){var fs=FILTERS.filter(function(f){return f.col>=0&&(f.vals||f.text.trim());}).map(function(f){
+      if(f.vals)return function(r){return f.vals.has(r[f.col]);};
+      var ts=f.text.split(',').map(function(x){return x.trim().toUpperCase();}).filter(Boolean);
+      return function(r){var v=String(r[f.col]).toUpperCase();return ts.some(function(t){return v.indexOf(t)>=0;});};});
+    return function(r){for(var i=0;i<fs.length;i++)if(!fs[i](r))return false;return true;};}
+  function eachOut(label,onRow,done){var ok=matcher(),idx=selIdx(),bi=st.cols.length-2;
+    function emit(r){var f=full(r);if(!ok(f))return;return onRow(idx.map(function(i){return f[i];}),f[bi]);}
+    if(st.kind==='xlsx'){for(var i=1;i<st.aoa.length;i++)if(emit(st.aoa[i])===false)break;done();}
+    else streamText(st.file,label,function(){},emit,done);}
+  function check(){if(!selIdx().length){$('odNote').textContent='Pilih minimal satu kolom.';return false;}return true;}
+  function apply(){if(!check())return;var n=0,prev=[];var idx=selIdx();
+    eachOut('Memfilter',function(r){n++;if(prev.length<20)prev.push(r);},function(){
+      st.lastCount=n;prog(1,'Selesai');$('odNote').textContent=fmt(n)+' baris cocok dengan filter, '+idx.length+' kolom.'+(n>300000?' Lebih dari 300.000 baris terlalu berat untuk Excel di browser, pakai Download TXT atau tambah filter.':'');
+      $('odPrev').innerHTML=n?'<div class="muted od-note">Contoh '+prev.length+' baris pertama:</div><table><tr>'+idx.map(function(i){return '<th>'+esc(st.cols[i])+'</th>';}).join('')+'</tr>'+prev.map(function(r){return '<tr>'+r.map(function(v){return '<td>'+esc(v)+'</td>';}).join('')+'</tr>';}).join('')+'</table>':'';});}
+  function renderTbl(){var bi=st.cols.length-2,ai=st.cols.length-4;var cnt={};
+    if(!st.dv[bi]){ $('odTbl').textContent='-';return;}
+    Array.from(st.dv[bi].entries()).sort(function(a,b){return b[1]-a[1];}).forEach(function(e){cnt[e[0]]=e[1];});
+    var b2a={};Object.keys(MAP).forEach(function(k){b2a[MAP[k][2]]=MAP[k][0];});
+    $('odTbl').innerHTML='<table><tr><th>Area</th><th>Branch</th><th style="text-align:right">Baris</th></tr>'+Object.keys(cnt).map(function(b){return '<tr><td>'+esc(b2a[b]||'-')+'</td><td>'+esc(b)+'</td><td class="n">'+fmt(cnt[b])+'</td></tr>';}).join('')+'</table>';}
+  function base(){return st.type.replace(/ /g,'_')+'_'+st.file.name.replace(/\.[^.]+$/,'').replace(/[^\w.-]+/g,'_')+'_filter';}
   function save(blob,name){var u=URL.createObjectURL(blob),x=document.createElement('a');x.href=u;x.download=name;document.body.appendChild(x);x.click();setTimeout(function(){URL.revokeObjectURL(u);x.remove();},2000);}
-  function dlTxt(){var parts=[st.header.concat(ADD).join('|')+'\n'],buf=[];
-    eachOut(function(r){buf.push(r.join('|'));if(buf.length>=20000){parts.push(buf.join('\n')+'\n');buf=[];}},function(){if(buf.length)parts.push(buf.join('\n')+'\n');save(new Blob(parts,{type:'text/plain'}),base()+'.txt');prog(1,'File TXT siap');});}
-  function dlXlsx(){if(selCount()>300000){selInfo();return;}
-    var rows=[st.header.concat(ADD)],per={},split=$('odSplit').checked;
-    eachOut(function(r,bra){rows.push(r);if(split){(per[bra]=per[bra]||[st.header.concat(ADD)]).push(r);}},function(){
+  function hdr(){return selIdx().map(function(i){return st.cols[i];});}
+  function dlTxt(){if(!check())return;var parts=[hdr().join('|')+'\n'],buf=[];
+    eachOut('Menyiapkan TXT',function(r){buf.push(r.join('|'));if(buf.length>=20000){parts.push(buf.join('\n')+'\n');buf=[];}},function(){if(buf.length)parts.push(buf.join('\n')+'\n');save(new Blob(parts,{type:'text/plain'}),base()+'.txt');prog(1,'File TXT siap');});}
+  function dlXlsx(){if(!check())return;var rows=[hdr()],per={},split=$('odSplit').checked,n=0,big=false;
+    eachOut('Menyiapkan Excel',function(r,bra){if(++n>300000){big=true;return false;}rows.push(r);if(split)(per[bra]=per[bra]||[hdr()]).push(r);},function(){
+      if(big){$('odNote').textContent='Hasil filter lebih dari 300.000 baris, terlalu berat untuk Excel di browser. Tambah filter atau pakai Download TXT.';prog(1,'');return;}
       prog(1,'Menyusun Excel...');setTimeout(function(){
         var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),st.type.slice(0,31));
         if(split)Object.keys(per).sort().forEach(function(k){XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(per[k]),String(k).replace(/[\\\/\?\*\[\]:]/g,'').slice(0,31)||'Lain');});
-        XLSX.writeFile(wb,base()+'.xlsx',{compression:true});prog(1,'File Excel siap');},30);});}
+        XLSX.writeFile(wb,base()+'.xlsx',{compression:true});prog(1,'File Excel siap ('+fmt(rows.length-1)+' baris)');},30);});}
   function init(){
     var drop=$('odDrop'),inp=$('odFile'); if(!drop)return; drop.classList.add('off');
     Array.prototype.forEach.call($('odTypes').querySelectorAll('button'),function(b){b.onclick=function(){TYPE=b.getAttribute('data-t');Array.prototype.forEach.call($('odTypes').querySelectorAll('button'),function(x){x.classList.toggle('on',x===b);});$('odTypes').classList.remove('need');drop.classList.remove('off');drop.querySelector('b').textContent='Klik atau tarik file '+TYPE+' ke sini';};});
@@ -3273,11 +3322,15 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
     drop.ondragover=function(e){e.preventDefault();drop.classList.add('over');};
     drop.ondragleave=function(){drop.classList.remove('over');};
     drop.ondrop=function(e){e.preventDefault();drop.classList.remove('over');if(e.dataTransfer.files[0])analyze(e.dataTransfer.files[0]);};
-    $('odArea').onchange=function(){fillBranch();};$('odBranch').onchange=selInfo;
+    $('odColSearch').oninput=renderCols;
+    $('odColAll').onclick=function(){st.sel=st.cols.map(function(){return true;});renderCols();};
+    $('odColNone').onclick=function(){st.sel=st.cols.map(function(){return false;});renderCols();};
+    $('odAddF').onclick=addFilter; $('odApply').onclick=apply;
     $('odTxt').onclick=dlTxt;$('odXlsx').onclick=dlXlsx;
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
+
 </script>
 </body>
 </html>
