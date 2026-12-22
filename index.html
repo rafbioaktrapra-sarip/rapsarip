@@ -482,11 +482,28 @@ body.dark .module.on{background:rgba(8,22,18,.3);backdrop-filter:none}
 body.dark .card,body.dark .od-card,body.dark .lh-area{background:rgba(12,30,25,.88)}
 body.dark .home-hero{background:rgba(8,22,18,.35)}
 .theme-btn{width:36px;height:34px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+
+/* login tema gelap */
+body.dark:not(.authed)>#rfScene{display:block!important}
+body.dark #login,body.dark .lg-card{background:transparent}
+body.dark #lgArt{display:none}
+body.dark .lg-form{background:rgba(8,24,19,.72);backdrop-filter:blur(6px);padding:34px 36px;border-radius:24px;border:1px solid rgba(160,220,190,.16);box-shadow:0 30px 60px -30px rgba(0,0,0,.8);color:#E4EFE6;top:14%}
+body.dark .lg-form h1,body.dark .lg-form label{color:#E9F4EC}
+body.dark .lg-form input{color:#F1F7F2;border-bottom-color:#3E6A55;background:transparent}
+body.dark .lg-form input::placeholder{color:#7F978A}
+body.dark .lg-form input:focus{border-bottom-color:#7FD3A2}
+body.dark .lg-pw button{color:#7FD3A2}
+body.dark .lg-brand{color:#CFE8D6}body.dark .lg-brand .lilyic{background:rgba(255,255,255,.08)}
+body.dark .lg-top{color:#E4EFE6}
+body.dark .lg-err{color:#FF8A80}
+.lg-theme{position:absolute;right:36px;bottom:30px;z-index:3;width:42px;height:42px;border-radius:50%;border:1px solid rgba(0,0,0,.08);background:rgba(255,255,255,.85);font-size:18px;cursor:pointer;box-shadow:0 6px 16px -8px rgba(0,0,0,.3)}
+body.dark .lg-theme{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.16)}
+@media(max-width:760px),(max-aspect-ratio:1/1){body.dark .lg-form{background:rgba(8,24,19,.88)}}
 </style>
 </head>
 <body>
 <script>try{if(localStorage.getItem('rapsarip.theme')==='dark'){document.body.classList.add('dark');document.documentElement.classList.add('dark');}}catch(e){}</script>
-<div class="rfscene" aria-hidden="true"><svg class="rf-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><defs>
+<div class="rfscene" id="rfScene" aria-hidden="true"><svg class="rf-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg"><defs>
 <linearGradient id="rfSky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#06141A"/><stop offset=".55" stop-color="#0B2422"/><stop offset="1" stop-color="#0E2B1F"/></linearGradient>
 <radialGradient id="rfMoon" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#F4F1D8" stop-opacity=".55"/><stop offset=".35" stop-color="#CFE3C8" stop-opacity=".18"/><stop offset="1" stop-color="#CFE3C8" stop-opacity="0"/></radialGradient>
 <radialGradient id="rfFly" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FFF8B0"/><stop offset=".3" stop-color="#E8F56A" stop-opacity=".8"/><stop offset="1" stop-color="#C8F04A" stop-opacity="0"/></radialGradient>
@@ -585,8 +602,10 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
   var KEY='rapsarip.theme';
   function chartColors(dark){if(!window.Chart)return;var C=window.Chart;C.defaults.color=dark?'#C9DBD0':'#4A5568';C.defaults.borderColor=dark?'rgba(200,230,210,.12)':'rgba(0,0,0,.1)';
     try{Object.values(C.instances||{}).forEach(function(c){['x','y'].forEach(function(a){var s=c.options.scales&&c.options.scales[a];if(s){if(s.ticks)s.ticks.color=C.defaults.color;if(s.grid)s.grid.color=C.defaults.borderColor;}});if(c.options.plugins&&c.options.plugins.legend&&c.options.plugins.legend.labels)c.options.plugins.legend.labels.color=C.defaults.color;c.update('none');});}catch(e){}}
-  function apply(dark){document.body.classList.toggle('dark',dark);document.documentElement.classList.toggle('dark',dark);var b=document.getElementById('themeBtn');if(b){b.innerHTML=dark?'&#9728;&#65039;':'&#127769;';b.title=dark?'Ganti ke tema terang':'Ganti ke tema gelap (hutan hujan)';}chartColors(dark);}
-  function boot(){var lo=document.querySelector('.topbar .logout');if(lo&&!document.getElementById('themeBtn')){var b=document.createElement('button');b.id='themeBtn';b.type='button';b.className='theme-btn';lo.parentNode.insertBefore(b,lo);
+  function apply(dark){document.body.classList.toggle('dark',dark);document.documentElement.classList.toggle('dark',dark);var b=document.getElementById('themeBtn');if(b){b.innerHTML=dark?'&#9728;&#65039;':'&#127769;';b.title=dark?'Ganti ke tema terang':'Ganti ke tema gelap (hutan hujan)';}var lb=document.getElementById('lgTheme');if(lb){lb.innerHTML=dark?'&#9728;&#65039;':'&#127769;';lb.title=b?b.title:'';}chartColors(dark);}
+  function flip(){var d=!document.body.classList.contains('dark');try{localStorage.setItem(KEY,d?'dark':'light');}catch(e){}apply(d);}
+  function boot(){var lc=document.querySelector('#login .lg-card');if(lc&&!document.getElementById('lgTheme')){var t=document.createElement('button');t.id='lgTheme';t.type='button';t.className='lg-theme';t.setAttribute('aria-label','Ganti tema');t.onclick=flip;lc.appendChild(t);}
+    var lo=document.querySelector('.topbar .logout');if(lo&&!document.getElementById('themeBtn')){var b=document.createElement('button');b.id='themeBtn';b.type='button';b.className='theme-btn';lo.parentNode.insertBefore(b,lo);
       b.onclick=function(){var d=!document.body.classList.contains('dark');try{localStorage.setItem(KEY,d?'dark':'light');}catch(e){}apply(d);};}
     var d=false;try{d=localStorage.getItem(KEY)==='dark';}catch(e){}apply(d);}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
