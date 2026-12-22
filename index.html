@@ -338,6 +338,14 @@ html,body{background:#E6F1DA}
 .ug-a{display:flex;gap:8px}.ug-a button{border:0;border-radius:999px;padding:9px 16px;font-weight:600;cursor:pointer;font-size:13px}.ug-cancel{background:#EEE9E1;color:#1F2421}.ug-go{background:#2F5878;color:#fff}.ug-go:hover{background:#244661}
 .ug-box.ug-inline{position:static;transform:none;left:auto;bottom:auto;min-width:0;max-width:none;width:100%;box-sizing:border-box;margin-top:10px;box-shadow:0 2px 8px rgba(0,0,0,.08);padding:10px 12px;gap:10px;flex-wrap:wrap}
 .ug-box.ug-inline .ug-ic{font-size:20px}.ug-box.ug-inline .ug-a{margin-left:auto}
+.usv-wrap{position:fixed;inset:0;background:rgba(20,24,22,.45);z-index:70;display:flex;align-items:center;justify-content:center;padding:24px}
+.usv-wrap[hidden]{display:none}
+.usv{background:#fff;border-radius:20px;width:min(1200px,96vw);max-height:90vh;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);overflow:hidden}
+.usv-h{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;padding:18px 22px 10px}.usv-t{font-size:18px}.usv-s{font-size:12.5px;margin-top:4px}
+.usv-x{border:0;background:#EEE9E1;border-radius:999px;width:34px;height:34px;cursor:pointer;font-size:15px}
+.usv-bar{display:flex;gap:12px;align-items:center;padding:0 22px 12px;flex-wrap:wrap}.usv-q{flex:1;min-width:220px;padding:9px 14px;border:1px solid #D9D4CC;border-radius:999px;font-size:14px}.usv-n{font-size:12.5px}
+.usv-b{overflow:auto;padding:0 22px 20px}.usv-tbl{width:100%;font-size:12.5px}.usv-tbl th{position:sticky;top:0;background:#F6F3EE;z-index:1}.usv-tbl td,.usv-tbl th{white-space:nowrap;padding:5px 9px;text-align:left}
+.usv-empty{padding:30px 10px;text-align:center;opacity:.8}
 </style>
 </head>
 <body>
@@ -2160,7 +2168,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     });
     save(); try { renderSettings(); } catch (e) {} document.dispatchEvent(new CustomEvent('dash:map'));
   }
-  window.__dash = { getFile: function () { return LAST_FILE ? { name: LAST_FILE.name, rows: AGG ? AGG.rows : null } : null; }, addSol: addSol, xmlEsc: xmlEsc, b64ToU8: b64ToU8, download: download, solList: function () { return solList(); }, computeModel: computeModel, buildTokens: buildTokens, defaultTexts: defaultTexts, getModel: function () { return MODEL; }, cfg: function () { return cfg; } };
+  window.__dash = { getFile: function () { return LAST_FILE ? { name: LAST_FILE.name, rows: AGG ? AGG.rows : null } : null; }, addSol: addSol, xmlEsc: xmlEsc, b64ToU8: b64ToU8, download: download, solList: function () { return solList(); }, computeModel: computeModel, buildTokens: buildTokens, defaultTexts: defaultTexts, getModel: function () { return MODEL; }, cfg: function () { return cfg; }, mapData: function (k) { return k === 'sto' ? (cfg.mapSto || DATA.sto) : solBase(k === 'sol0' ? '0' : '1'); } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
@@ -3171,7 +3179,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       if (!el) {
         el = document.createElement('div'); el.className = 'upslot'; el.id = 'us-' + s.k; el.style.setProperty('--c', s.c);
         el.innerHTML = '<div class="us-top"><span class="us-n">' + (i + 1) + '</span><span class="us-use">' + esc(s.use) + '</span></div><div class="us-t">' + esc(s.t) + '</div><div class="us-d">' + esc(s.d) + '</div>' +
-          '<div class="us-lu"></div><div class="us-st"><i class="us-dot"></i><span class="us-tx"></span></div><div class="us-live muted"></div><div class="us-f"><button class="btn ghost us-btn" type="button">&#11014; Pilih file</button>' +
+          '<div class="us-lu"></div><div class="us-st"><i class="us-dot"></i><span class="us-tx"></span></div><div class="us-live muted"></div><div class="us-f"><button class="btn ghost us-btn" type="button">&#11014; Pilih file</button><button class="btn ghost us-view" type="button">&#128065; Lihat isi</button>' +
           (s.add ? '<label class="us-add"><input type="checkbox"> tambahkan ke data yang ada</label>' : '') + '</div><input type="file" hidden accept="' + s.ext + '"' + (s.multi ? ' multiple' : '') + '>';
         box.appendChild(el); bind(el, s);
       }
@@ -3198,9 +3206,52 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var inp = $(s.inp), dt = new DataTransfer(); Array.prototype.forEach.call(files, function (f) { dt.items.add(f); });
     inp.files = dt.files; inp.dispatchEvent(new Event('change'));
   }
+  /* ---- lihat isi data per card ---- */
+  function slotData(s) {
+    var D = window.__dash, cfg = D && D.cfg ? D.cfg() : {}, mm = cfg.mapMeta || {};
+    if (s.k === 'area') { var m = D.mapData('sto'), rows = Object.keys(m).map(function (k) { return [k].concat(m[k]); }); return { header: ['STO', 'SA', 'BRANCH', 'REGION', 'AREA'], rows: rows, src: mm.sto ? mm.sto.src : 'Mapping bawaan' }; }
+    if (s.k === 'g0' || s.k === 'g1') { var k = s.k === 'g0' ? 'sol0' : 'sol1'; return { header: ['IS GAMAS', 'ACTUAL SOLUTION', 'SEGMEN', 'SOLUSI', 'PENYEBAB'], rows: D.mapData(k), src: mm[k] ? mm[k].src : 'Mapping bawaan' }; }
+    if (s.k === 'sa') { var f = D.getFile && D.getFile(); return { msg: f ? 'Detail Open "' + f.name + '" (' + fN(f.rows) + ' baris) hanya dihitung menjadi ringkasan di menu Service Availability. Baris detailnya tidak disimpan karena ukurannya sangat besar.' : 'Belum ada Detail Open yang diupload di sesi ini.' }; }
+    if (s.k === 'ffg') { var st = window.__ffg && window.__ffg.get(); return st && st.rows.length ? { header: st.header, rows: st.rows, src: (st.meta && st.meta.files || []).join(', ') } : null; }
+    if (s.gen) { var g = window.__gen && window.__gen.get(s.gen); return g ? { header: g.header, rows: g.rows, src: g.meta && g.meta.files.join(', ') } : null; }
+    if (s.k === 'prabag') { var p = window.__prabag && window.__prabag.get(); return p ? generic(p, p.file) : null; }
+    if (s.flag) { var fl = window.__flag && window.__flag.get(); return fl && fl.map ? { header: ['STO', fl.col || 'STO TYPE'], rows: Object.keys(fl.map).map(function (k) { return [k, fl.map[k]]; }), src: fl.file } : fl ? generic(fl, fl.file) : null; }
+    return null;
+  }
+  function generic(o, src) {
+    var best = null;
+    (function walk(v, depth) { if (!v || depth > 3) return; if (Array.isArray(v)) { if (v.length && typeof v[0] === 'object' && (!best || v.length > best.length)) best = v; return; }
+      if (typeof v === 'object') { var ks = Object.keys(v); if (ks.length > 20 && ks.every(function (k) { return typeof v[k] !== 'object' || Array.isArray(v[k]); }) && (!best || ks.length > best.length)) best = ks.map(function (k) { return [k].concat(v[k]); }); ks.forEach(function (k) { walk(v[k], depth + 1); }); } })(o, 0);
+    if (!best) return { msg: 'Data tersimpan, tetapi tidak berbentuk tabel.' };
+    if (Array.isArray(best[0])) { var w = 0; best.forEach(function (r) { w = Math.max(w, r.length); }); var hd = o.header && o.header.length === w ? o.header : Array.from({ length: w }, function (_, i) { return i === 0 ? 'KEY' : 'KOLOM ' + (i + 1); }); return { header: hd, rows: best, src: src }; }
+    var keys = []; best.slice(0, 50).forEach(function (r) { Object.keys(r).forEach(function (k) { if (keys.indexOf(k) < 0 && (r[k] == null || typeof r[k] !== 'object')) keys.push(k); }); });
+    return { header: keys, rows: best.map(function (r) { return keys.map(function (k) { return r[k]; }); }), src: src };
+  }
+  function cellTxt(v) { if (v == null) return ''; if (v instanceof Date) return v.toLocaleString('id-ID'); if (typeof v === 'object') return JSON.stringify(v); return String(v); }
+  var tm2;
+  function viewSlot(s) {
+    var d = slotData(s), m = $('usView'); clearTimeout(tm2);
+    if (!m) { m = document.createElement('div'); m.id = 'usView'; m.className = 'usv-wrap'; m.innerHTML = '<div class="usv"><div class="usv-h"><div><b class="usv-t"></b><div class="usv-s muted"></div></div><button type="button" class="usv-x" aria-label="Tutup">&#10005;</button></div><div class="usv-bar"><input type="search" class="usv-q" placeholder="Cari isi data…"><span class="usv-n muted"></span><button type="button" class="btn ghost usv-dl">&#11015; Download CSV</button></div><div class="usv-b"></div></div>'; document.body.appendChild(m);
+      m.addEventListener('click', function (e) { if (e.target === m || e.target.closest('.usv-x')) m.hidden = true; });
+      document.addEventListener('keydown', function (e) { if (e.key === 'Escape') m.hidden = true; }); }
+    m.hidden = false; m.querySelector('.usv-t').textContent = s.t; var q = m.querySelector('.usv-q'), body = m.querySelector('.usv-b'), nEl = m.querySelector('.usv-n'), dl = m.querySelector('.usv-dl'); q.value = ''; q.oninput = null;
+    if (!d || d.msg || !d.rows || !d.rows.length) { m.querySelector('.usv-s').textContent = ''; body.innerHTML = '<div class="usv-empty">' + esc(d && d.msg || 'Belum ada data yang diupload untuk card ini.') + '</div>'; nEl.textContent = ''; q.style.display = dl.style.display = 'none'; return; }
+    q.style.display = dl.style.display = '';
+    m.querySelector('.usv-s').textContent = 'Sumber: ' + (d.src || '-') + ' · ' + fN(d.rows.length) + ' baris · ' + d.header.length + ' kolom';
+    var LIM = 500;
+    function draw() { var t = q.value.trim().toLowerCase(), hit = t ? d.rows.filter(function (r) { for (var i = 0; i < r.length; i++) if (cellTxt(r[i]).toLowerCase().indexOf(t) >= 0) return true; return false; }) : d.rows;
+      nEl.textContent = fN(hit.length) + ' baris cocok' + (hit.length > LIM ? ' (tampil ' + LIM + ' pertama)' : '');
+      body.innerHTML = '<table class="tbl sm usv-tbl"><thead><tr><th>#</th>' + d.header.map(function (h) { return '<th>' + esc(h) + '</th>'; }).join('') + '</tr></thead><tbody>' + hit.slice(0, LIM).map(function (r, i) { return '<tr><td>' + (i + 1) + '</td>' + d.header.map(function (_, j) { return '<td>' + esc(cellTxt(r[j])) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>'; }
+    q.oninput = function () { clearTimeout(tm2); tm2 = setTimeout(draw, 200); };
+    dl.onclick = function () { var c = function (v) { v = cellTxt(v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+      var csv = '\ufeff' + [d.header.map(c).join(',')].concat(d.rows.map(function (r) { return d.header.map(function (_, j) { return c(r[j]); }).join(','); })).join('\n');
+      var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = s.t.replace(/[^\w ]+/g, '').trim() + '.csv'; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500); };
+    draw(); setTimeout(function () { q.focus(); }, 50);
+  }
   function bind(el, s) {
     var inp = el.querySelector('input[type=file]');
     el.querySelector('.us-btn').onclick = function () { inp.click(); };
+    el.querySelector('.us-view').onclick = function () { viewSlot(s); };
     inp.onchange = function () { var f = Array.prototype.slice.call(this.files); this.value = ''; send(s, f, el); };
     el.ondragover = function (e) { e.preventDefault(); el.classList.add('over'); };
     el.ondragleave = function () { el.classList.remove('over'); };
