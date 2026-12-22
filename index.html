@@ -331,6 +331,7 @@ body:not(.authed) .flyers{display:none}
 .mcard{background:linear-gradient(150deg,color-mix(in srgb,var(--c) 38%,#fff) 0%,color-mix(in srgb,var(--c) 14%,#fff) 60%,rgba(255,255,255,.95) 100%)}
 .empty{background:rgba(247,248,244,.92)}
 html,body{background:#E6F1DA}
+.sb-stat{font-size:12px;opacity:.75;margin-right:10px;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -370,6 +371,86 @@ setTimeout(function(){var u=document.getElementById('lgUser').value.trim(),pw=do
 if(digest(u,pw)===H){err.textContent='';try{sessionStorage.setItem(KEY,H);}catch(x){}document.getElementById('lgPass').value='';ok();}
 else{err.textContent='Username atau password salah.';document.getElementById('lgPass').value='';document.getElementById('lgPass').focus();}},20);};
 window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}document.body.classList.remove('authed');document.getElementById('lgUser').focus();};
+})();
+</script>
+<script id="cloud-sync">
+/* rapsarip cloud: login Supabase + sinkron data browser (IndexedDB/localStorage) ke Supabase Storage */
+(function(){
+  var SB_URL='__SB_URL__', SB_KEY='__SB_KEY__', BUCKET='rapsarip-data';
+  if(SB_URL.indexOf('__')===0)return; // belum dikonfigurasi: pakai login lama
+  var SES='rapsarip.sb', META='rapsarip.syncMeta', IDBNAME='dashOperation';
+  var LS_SKIP={'rapsarip.sb':1,'rapsarip.syncMeta':1};
+  var hydrating=false, pending={}, timer=null, statusEl=null;
+  function $(i){return document.getElementById(i);}
+  function ses(){try{return JSON.parse(localStorage.getItem(SES)||'null');}catch(e){return null;}}
+  function setSes(s){try{if(s)origSet.call(localStorage,SES,JSON.stringify(s));else localStorage.removeItem(SES);}catch(e){}}
+  function meta(){try{return JSON.parse(localStorage.getItem(META)||'{}');}catch(e){return {};}}
+  function setMeta(m){try{origSet.call(localStorage,META,JSON.stringify(m));}catch(e){}}
+  function status(t,err){if(!statusEl){statusEl=document.createElement('span');statusEl.className='sb-stat';var lo=document.querySelector('.logout');if(lo)lo.parentNode.insertBefore(statusEl,lo);}statusEl.textContent=t;statusEl.style.color=err?'#C9473F':'';}
+  function authFetch(path,body){return fetch(SB_URL+'/auth/v1/'+path,{method:'POST',headers:{apikey:SB_KEY,'Content-Type':'application/json'},body:JSON.stringify(body)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error_description||j.msg||j.message||('HTTP '+r.status));return j;});});}
+  function keep(j){var s={at:j.access_token,rt:j.refresh_token,exp:Date.now()+(j.expires_in||3600)*1000-60000,email:j.user&&j.user.email};setSes(s);return s;}
+  function token(){var s=ses();if(!s)return Promise.reject(new Error('belum login'));if(Date.now()<s.exp)return Promise.resolve(s.at);
+    return authFetch('token?grant_type=refresh_token',{refresh_token:s.rt}).then(function(j){return keep(j).at;});}
+  function api(method,path,body,headers){return token().then(function(t){var h={apikey:SB_KEY,Authorization:'Bearer '+t};Object.keys(headers||{}).forEach(function(k){h[k]=headers[k];});return fetch(SB_URL+'/storage/v1/'+path,{method:method,headers:h,body:body});});}
+  // serialisasi (Date & ArrayBuffer tetap utuh)
+  function enc(v){return JSON.stringify(v,function(k,x){var o=this[k];if(o instanceof Date)return {__d:o.toISOString()};return x;});}
+  function dec(s){return JSON.parse(s,function(k,x){return x&&typeof x==='object'&&x.__d&&Object.keys(x).length===1?new Date(x.__d):x;});}
+  function gz(str){return new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('gzip'))).blob();}
+  function ungz(blob){return new Response(blob.stream().pipeThrough(new DecompressionStream('gzip'))).text();}
+  function nameOf(kind,store,key){return (kind+'__'+store+'__'+encodeURIComponent(String(key))).replace(/%/g,'~')+'.json.gz';}
+  function parseName(n){var m=n.replace(/\.json\.gz$/,'').split('__');if(m.length<3)return null;return {kind:m[0],store:m[1],key:decodeURIComponent(m.slice(2).join('__').replace(/~/g,'%'))};}
+  // ---------- IndexedDB helpers ----------
+  function openDb(){return new Promise(function(res,rej){var r=indexedDB.open(IDBNAME,1);r.onupgradeneeded=function(){if(!r.result.objectStoreNames.contains('ffg'))r.result.createObjectStore('ffg');};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
+  function idbGet(store,key){return openDb().then(function(db){return new Promise(function(res){if(!db.objectStoreNames.contains(store))return res(undefined);var q=db.transaction(store).objectStore(store).get(key);q.onsuccess=function(){res(q.result);};q.onerror=function(){res(undefined);};});});}
+  function idbPut(store,key,val){return openDb().then(function(db){return new Promise(function(res){if(!db.objectStoreNames.contains(store))return res();var tx=db.transaction(store,'readwrite');if(val===undefined)tx.objectStore(store).delete(key);else tx.objectStore(store).put(val,key);tx.oncomplete=res;tx.onerror=function(){res();};});});}
+  // ---------- tangkap perubahan ----------
+  var P=IDBObjectStore.prototype, oPut=P.put, oDel=P.delete, oClr=P.clear;
+  function mark(store,key,op){if(hydrating)return;try{if(store.transaction.db.name!==IDBNAME)return;}catch(e){return;}
+    var st=store.name;store.transaction.addEventListener('complete',function(){queue('idb',st,key,op);});}
+  P.put=function(v,k){var r=oPut.apply(this,arguments);mark(this,k,'put');return r;};
+  P.delete=function(k){var r=oDel.apply(this,arguments);mark(this,k,'del');return r;};
+  var origSet=Storage.prototype.setItem, origRem=Storage.prototype.removeItem;
+  Storage.prototype.setItem=function(k,v){origSet.apply(this,arguments);if(this===localStorage&&!hydrating&&!LS_SKIP[k])queue('ls','ls',k,'put');};
+  Storage.prototype.removeItem=function(k){origRem.apply(this,arguments);if(this===localStorage&&!hydrating&&!LS_SKIP[k])queue('ls','ls',k,'del');};
+  function queue(kind,store,key,op){if(!ses())return;pending[nameOf(kind,store,key)]={kind:kind,store:store,key:key,op:op};clearTimeout(timer);timer=setTimeout(flush,1500);status('☁ Menyimpan…');}
+  function flush(){var items=Object.keys(pending).map(function(n){return [n,pending[n]];});pending={};
+    var chain=Promise.resolve(),m=meta(),fail=0;
+    items.forEach(function(it){var n=it[0],x=it[1];chain=chain.then(function(){
+      if(x.op==='del')return api('DELETE','object/'+BUCKET,JSON.stringify({prefixes:[n]}),{'Content-Type':'application/json'}).then(function(){delete m[n];});
+      var get=x.kind==='idb'?idbGet(x.store,x.key):Promise.resolve(localStorage.getItem(x.key));
+      return get.then(function(v){if(v===undefined||v===null)return api('DELETE','object/'+BUCKET,JSON.stringify({prefixes:[n]}),{'Content-Type':'application/json'}).then(function(){delete m[n];});
+        return gz(enc(v)).then(function(b){return api('POST','object/'+BUCKET+'/'+n,b,{'Content-Type':'application/gzip','x-upsert':'true'});}).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);m[n]=new Date().toISOString();});});
+    }).catch(function(e){fail++;console.warn('sync gagal',n,e);});});
+    chain.then(function(){setMeta(m);status(fail?'☁ '+fail+' data gagal tersimpan':'☁ Tersimpan di cloud',!!fail);});}
+  // ---------- ambil dari cloud ----------
+  function pull(){status('☁ Mengecek cloud…');
+    return api('POST','object/list/'+BUCKET,JSON.stringify({prefix:'',limit:1000,offset:0,sortBy:{column:'name',order:'asc'}}),{'Content-Type':'application/json'})
+    .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json();}).then(function(list){
+      var m=meta(),need=list.filter(function(o){return o.id&&/\.json\.gz$/.test(o.name)&&(!m[o.name]||m[o.name]<o.updated_at);}),changed=0;
+      var chain=Promise.resolve();hydrating=true;
+      need.forEach(function(o){chain=chain.then(function(){var p=parseName(o.name);if(!p)return;
+        return api('GET','object/authenticated/'+BUCKET+'/'+o.name).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.blob();}).then(ungz).then(function(s){var v=dec(s);
+          var w=p.kind==='idb'?idbPut(p.store,p.key,v):Promise.resolve(origSet.call(localStorage,p.key,v));
+          return w.then(function(){m[o.name]=o.updated_at;changed++;});});}).catch(function(e){console.warn('ambil gagal',o.name,e);});});
+      return chain.then(function(){hydrating=false;setMeta(m);status('☁ Tersinkron');return changed;});
+    }).catch(function(e){hydrating=false;status('☁ Gagal cek cloud',true);console.warn(e);return 0;});}
+  // ---------- login ----------
+  function show(){document.body.classList.add('authed');window.dispatchEvent(new Event('resize'));}
+  function hide(){document.body.classList.remove('authed');}
+  try{sessionStorage.removeItem('dashOp.auth');}catch(e){}
+  hide();
+  function boot(){
+    var u=$('lgUser'),f=$('lgForm');
+    if(u){u.type='email';u.placeholder='Masukkan email';u.setAttribute('autocomplete','email');var lab=u.closest('label')||u.previousElementSibling;}
+    if(u&&u.parentNode&&u.parentNode.firstChild&&u.parentNode.firstChild.nodeType===3)u.parentNode.firstChild.nodeValue='EMAIL';
+    if(f)f.onsubmit=function(e){e.preventDefault();var err=$('lgErr');err.textContent='Memeriksa…';
+      authFetch('token?grant_type=password',{email:$('lgUser').value.trim(),password:$('lgPass').value}).then(function(j){keep(j);$('lgPass').value='';err.textContent='Mengambil data dari cloud…';
+        return pull().then(function(n){if(n)location.reload();else{err.textContent='';show();}});
+      }).catch(function(x){err.textContent=/invalid/i.test(x.message)?'Email atau password salah.':'Gagal masuk: '+x.message;$('lgPass').value='';});};
+    window.__logout=function(){setSes(null);hide();var u2=$('lgUser');if(u2)u2.focus();};
+    if(ses()){token().then(function(){show();return pull();}).then(function(n){if(n)location.reload();}).catch(function(){setSes(null);hide();});}
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
 })();
 </script>
 <div class="bgscene scene" aria-hidden="true"><svg class="scene-svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
