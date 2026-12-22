@@ -508,6 +508,17 @@ body.dark .lg-theme{background:rgba(255,255,255,.08);border-color:rgba(255,255,2
 .pp-hist{margin-top:16px;padding:0}.pp-hist summary{font-size:13px;margin-bottom:10px}
 .pp-hist input{width:84px;padding:4px 6px;font-size:12px}.pp-hist td:first-child input{width:80px}
 .pp-imp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:12.5px}
+.pv-ov{position:fixed;inset:0;z-index:9000;background:rgba(20,24,30,.82);display:flex;flex-direction:column;backdrop-filter:blur(3px)}
+.pv-ov[hidden]{display:none}
+.pv-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 20px;background:#fff;color:#222;box-shadow:0 2px 12px rgba(0,0,0,.25)}
+.pv-bar b{font-size:14px;margin-right:auto}.pv-st{font-size:12px;color:#B5651D}
+.pv-body{flex:1;overflow:auto;padding:22px 16px 60px;display:flex;flex-direction:column;align-items:center;gap:26px}
+.pv-wrap{display:flex;flex-direction:column;gap:6px}.pv-no{color:#fff;font-size:12.5px;font-weight:600;opacity:.85}
+.pv-sc{position:relative}.pv-sc>div{position:absolute;left:0;top:0}
+.pv-ed{outline:none;border-radius:2px;cursor:text;transition:background .15s}
+.pv-ed:hover{background:rgba(255,214,0,.22);box-shadow:0 0 0 1px rgba(230,160,0,.6)}
+.pv-ed:focus{background:rgba(255,255,255,.85);box-shadow:0 0 0 2px #2F80ED;color:inherit}
+body.dark .pv-bar{background:#14261c;color:#e8f1ea}
 </style>
 </head>
 <body>
@@ -759,6 +770,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 
   /* ---------- tampilan ---------- */
   function render() {
+    dropPV();
     if (!RAW) return;
     EV = compute(); var E = EV, N = E.N;
     if (!TX) TX = autoTexts(E);
@@ -772,7 +784,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     $('ppBot').innerHTML = '<table class="tbl sm"><thead><tr><th>Branch</th><th>PI</th><th>PS</th><th>Saldo PI</th><th>FO</th><th>' + esc(E.prevFM || 'FM lalu') + '</th><th>' + esc(E.cur) + '</th></tr></thead><tbody>' +
       E.b5.map(function (b) { return '<tr><td>' + esc(b.name) + '</td><td>' + b.pi + '</td><td>' + b.ps + '</td><td>' + b.saldo + '</td><td>' + b.fo + '</td><td>' + f1(b.prev) + '</td><td><b>' + f2(b.real) + '%</b></td></tr>'; }).join('') + '</tbody></table>';
     var tx = $('ppTexts'); tx.innerHTML = '';
-    var add = function (lab, k, i, rows) { var w = document.createElement('label'); w.className = 'pp-tx'; w.innerHTML = '<span>' + esc(lab) + '</span>'; var t = document.createElement('textarea'); t.rows = rows || 3; t.value = i == null ? TX[k] : TX[k][i]; t.addEventListener('input', function () { if (i == null) TX[k] = t.value; else TX[k][i] = t.value; }); w.appendChild(t); tx.appendChild(w); };
+    var add = function (lab, k, i, rows) { var w = document.createElement('label'); w.className = 'pp-tx'; w.innerHTML = '<span>' + esc(lab) + '</span>'; var t = document.createElement('textarea'); t.rows = rows || 3; t.value = i == null ? TX[k] : TX[k][i]; t.addEventListener('input', function () { if (i == null) TX[k] = t.value; else TX[k][i] = t.value; dropPV(); }); w.appendChild(t); tx.appendChild(w); };
     add('Slide 1 · Insight (1 baris = 1 poin)', 's1i', null, 4); add('Slide 1 · Action plan (4 baris)', 's1a', null, 4);
     E.b5.forEach(function (b, i) { add('Slide 2 · RCA ' + b.name, 'rca', i, 3); add('Slide 2 · ATBT ' + b.name, 'atbt', i, 3); });
     add('Slide 3 · Insight (1 baris = 1 poin)', 's3i', null, 4); add('Slide 3 · Action plan (4 baris)', 's3a', null, 4); add('Slide 3 · Prognosa', 'prog', null, 2);
@@ -853,9 +865,8 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
       var aoa = [[''].concat(series.map(function (s) { return s.name; }))]; cats.forEach(function (c, i) { aoa.push([c].concat(series.map(function (s) { return s.vals[i] == null ? null : s.vals[i]; }))); });
       var wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'Sheet1'); files['ppt/embeddings/' + m[1]] = new Uint8Array(XLSX.write(wb, { type: 'array', bookType: 'xlsx' })); } }
   }
-  function buildPPT() {
-    if (!EV) return toast('Upload detail dulu', true);
-    try {
+  function makeFiles() {
+    {
       var E = EV, N = E.N, T = TX, files = fflate.unzipSync(window.__dash.b64ToU8($('tpl-pspi').textContent.trim()));
       var get = function (p) { return new DOMParser().parseFromString(fflate.strFromU8(files[p]), 'application/xml'); }, put = function (p, d) { files[p] = fflate.strToU8(new XMLSerializer().serializeToString(d)); };
       var lines = function (s) { return String(s || '').split('\n').map(function (x) { return x.trim(); }).filter(Boolean); };
@@ -908,12 +919,258 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
       chartUpdate(files, 'ppt/charts/chart2.xml', ['Kendala Pelanggan', 'Kendala Teknik'], [{ name: 'JML', vals: [B5.pel, B5.tek] }]);
       var m5 = H.monthly.slice(-5);
       chartUpdate(files, 'ppt/charts/chart3.xml', m5.map(function (m) { return m.l; }).concat([curU, 'Prog']), [{ name: 'Ach', lastDpt: 1, vals: m5.map(function (m) { var r = mreal(m); return r == null ? null : +(r / E.tgt * 100).toFixed(2); }).concat([+N.ach.toFixed(1), +E.progAch.toFixed(1)]) }]);
+      return files;
+    }
+  }
+  function buildPPT() {
+    if (!EV) return toast('Upload detail dulu', true);
+    try {
+      var E = EV, files;
+      if (PV) { files = {}; Object.keys(PV.files).forEach(function (k) { files[k] = PV.files[k]; }); Object.keys(PV.docs).forEach(function (k) { files[k] = fflate.strToU8(new XMLSerializer().serializeToString(PV.docs[k])); }); }
+      else files = makeFiles();
       var out = fflate.zipSync(files, { level: 6 });
       window.__dash.download(new Blob([out], { type: 'application/vnd.openxmlformats-officedocument.presentationml.presentation' }), 'Evaluasi_PS_PI_HSI_' + E.cur.replace(/[^\w]+/g, '_') + '.pptx');
       toast('PPT dibuat: Evaluasi PS–PI HSI ' + E.cur);
     } catch (e) { console.error(e); toast('Gagal membuat PPT: ' + e.message, true); }
   }
 
+
+
+  /* ---------- pratinjau & edit slide ---------- */
+  var NR = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PV = null;
+  var PRESET = { tx1: 'dk1', bg1: 'lt1', tx2: 'dk2', bg2: 'lt2' };
+  function attr(el, n, d) { var v = el && el.getAttribute(n); return v == null || v === '' ? d : v; }
+  function k1(el, ns, ln) { return el ? kids(el, ns, ln)[0] : null; }
+  function hex2rgb(h) { return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)]; }
+  function rgb2hsl(r, g, b) { r /= 255; g /= 255; b /= 255; var mx = Math.max(r, g, b), mn = Math.min(r, g, b), h = 0, s = 0, l = (mx + mn) / 2; if (mx !== mn) { var d = mx - mn; s = l > .5 ? d / (2 - mx - mn) : d / (mx + mn); h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4; h /= 6; } return [h, s, l]; }
+  function hsl2rgb(h, s, l) { if (!s) return [l * 255, l * 255, l * 255]; var f = function (p, q, t) { if (t < 0) t += 1; if (t > 1) t -= 1; return t < 1 / 6 ? p + (q - p) * 6 * t : t < .5 ? q : t < 2 / 3 ? p + (q - p) * (2 / 3 - t) * 6 : p; }; var q = l < .5 ? l * (1 + s) : l + s - l * s, p = 2 * l - q; return [f(p, q, h + 1 / 3) * 255, f(p, q, h) * 255, f(p, q, h - 1 / 3) * 255]; }
+  function colorOf(el, th) { // el = element containing a colour child (srgbClr/schemeClr/...)
+    if (!el) return null; var c = null;
+    Array.prototype.some.call(el.childNodes, function (n) { if (n.nodeType === 1 && /^(srgbClr|schemeClr|sysClr|prstClr)$/.test(n.localName)) { c = n; return true; } }); if (!c) return null;
+    var hx = c.localName === 'srgbClr' ? c.getAttribute('val') : c.localName === 'sysClr' ? (c.getAttribute('lastClr') || '000000') : c.localName === 'prstClr' ? ({ black: '000000', white: 'FFFFFF', red: 'FF0000' }[c.getAttribute('val')] || '000000') : (th[PRESET[c.getAttribute('val')] || c.getAttribute('val')] || '000000');
+    var rgb = hex2rgb(hx), a = 1;
+    Array.prototype.forEach.call(c.childNodes, function (m) { if (m.nodeType !== 1) return; var v = +m.getAttribute('val') / 100000, hsl;
+      if (m.localName === 'lumMod' || m.localName === 'lumOff') { hsl = rgb2hsl(rgb[0], rgb[1], rgb[2]); hsl[2] = m.localName === 'lumMod' ? hsl[2] * v : Math.min(1, hsl[2] + v); rgb = hsl2rgb(hsl[0], hsl[1], hsl[2]); }
+      else if (m.localName === 'tint') rgb = rgb.map(function (x) { return x + (255 - x) * (1 - v); }); else if (m.localName === 'shade') rgb = rgb.map(function (x) { return x * v; }); else if (m.localName === 'alpha') a = v; });
+    return 'rgba(' + rgb.map(Math.round).join(',') + ',' + a + ')';
+  }
+  function fillOf(spPr, style, th) {
+    if (spPr) { if (k1(spPr, NA, 'noFill')) return 'transparent'; var sf = k1(spPr, NA, 'solidFill'); if (sf) return colorOf(sf, th);
+      var gf = k1(spPr, NA, 'gradFill'); if (gf) { var gs = deep(gf, NA, 'gs').map(function (g) { return colorOf(g, th) + ' ' + (+g.getAttribute('pos') / 1000) + '%'; }); var lin = deep(gf, NA, 'lin')[0]; return 'linear-gradient(' + ((lin ? +lin.getAttribute('ang') / 60000 : 0) + 90) + 'deg,' + gs.join(',') + ')'; } }
+    if (style) { var fr = k1(style, NA, 'fillRef'); if (fr && +fr.getAttribute('idx') > 0) return colorOf(fr, th); }
+    return 'transparent';
+  }
+  function lineOf(spPr, style, th, S) {
+    var ln = spPr && k1(spPr, NA, 'ln'), w = ln && ln.getAttribute('w') ? +ln.getAttribute('w') : 12700, col = null;
+    if (ln && k1(ln, NA, 'noFill')) return null;
+    if (ln && k1(ln, NA, 'solidFill')) col = colorOf(k1(ln, NA, 'solidFill'), th);
+    else if (style) { var lr = k1(style, NA, 'lnRef'); if (lr && +lr.getAttribute('idx') > 0) col = colorOf(lr, th); }
+    if (!col) return null; var pd = ln && k1(ln, NA, 'prstDash');
+    return { c: col, w: Math.max(.6, w * S), dash: pd && pd.getAttribute('val') !== 'solid', head: ln && k1(ln, NA, 'headEnd') && attr(k1(ln, NA, 'headEnd'), 'type', 'none') !== 'none', tail: ln && k1(ln, NA, 'tailEnd') && attr(k1(ln, NA, 'tailEnd'), 'type', 'none') !== 'none' };
+  }
+  function xfrmOf(el) { var x = el && (deep(el, NA, 'xfrm')[0] || deep(el, NP, 'xfrm')[0]); if (!x) return null; var o = k1(x, NA, 'off'), e = k1(x, NA, 'ext'); return { x: +attr(o, 'x', 0), y: +attr(o, 'y', 0), w: +attr(e, 'cx', 0), h: +attr(e, 'cy', 0), rot: +attr(x, 'rot', 0) / 60000, fh: attr(x, 'flipH') === '1', fv: attr(x, 'flipV') === '1', el: x }; }
+  function el(tag, css, parent) { var e = document.createElement(tag); if (css) e.style.cssText = css; if (parent) parent.appendChild(e); return e; }
+  var FONT = 'Calibri,Carlito,"Segoe UI",Arial,sans-serif';
+
+  function renderText(body, box, ctx, defColor, cellOpt) {
+    if (!body) return; var bp = k1(body, NA, 'bodyPr'), S = ctx.S, ins = function (n, d) { return +attr(bp, n, d) * S; };
+    var anchor = cellOpt ? cellOpt.anchor : attr(bp, 'anchor', 't'), fs = 1, na = bp && k1(bp, NA, 'normAutofit'); if (na && na.getAttribute('fontScale')) fs = +na.getAttribute('fontScale') / 100000;
+    var vert = attr(bp, 'vert', 'horz');
+    var tb = el('div', 'position:absolute;inset:0;display:flex;flex-direction:column;justify-content:' + ({ ctr: 'center', b: 'flex-end' }[anchor] || 'flex-start') + ';padding:' + (cellOpt ? cellOpt.pad : ins('tIns', 45720) + 'px ' + ins('rIns', 91440) + 'px ' + ins('bIns', 45720) + 'px ' + ins('lIns', 91440) + 'px') + ';box-sizing:border-box;' + (attr(bp, 'wrap') === 'none' ? 'white-space:nowrap;' : '') + (vert === 'vert270' ? 'writing-mode:vertical-rl;transform:rotate(180deg);' : vert === 'vert' ? 'writing-mode:vertical-rl;' : ''), box);
+    if (cellOpt) { tb.style.position = 'static'; tb.style.display = 'block'; }
+    var lst = k1(body, NA, 'lstStyle'), auto = {};
+    kids(body, NA, 'p').forEach(function (p) {
+      var pPr = k1(p, NA, 'pPr'), lvl = +attr(pPr, 'lvl', 0), algn = attr(pPr, 'algn', 'l'), rs = kids(p, NA, 'r').concat(kids(p, NA, 'fld'));
+      var first = rs.length ? k1(rs[0], NA, 'rPr') : k1(p, NA, 'endParaRPr'), sz = +attr(first, 'sz', ctx.defSz || 1800) / 100 * fs;
+      var ls = pPr && deep(pPr, NA, 'lnSpc')[0], lsp = ls && k1(ls, NA, 'spcPct') ? +k1(ls, NA, 'spcPct').getAttribute('val') / 100000 : 1;
+      var sb = pPr && k1(pPr, NA, 'spcBef') && k1(k1(pPr, NA, 'spcBef'), NA, 'spcPts') ? +k1(k1(pPr, NA, 'spcBef'), NA, 'spcPts').getAttribute('val') / 100 : 0;
+      var sa = pPr && k1(pPr, NA, 'spcAft') && k1(k1(pPr, NA, 'spcAft'), NA, 'spcPts') ? +k1(k1(pPr, NA, 'spcAft'), NA, 'spcPts').getAttribute('val') / 100 : 0;
+      var marL = +attr(pPr, 'marL', 0) * S, ind = +attr(pPr, 'indent', 0) * S;
+      var row = el('div', 'display:flex;align-items:baseline;justify-content:' + ({ ctr: 'center', r: 'flex-end', just: 'flex-start' }[algn] || 'flex-start') + ';padding-left:' + Math.max(0, marL + Math.min(0, ind)) + 'px;margin:' + sb * 12700 * S + 'px 0 ' + sa * 12700 * S + 'px;line-height:' + (1.2 * lsp) + ';font-size:' + (sz * 12700 * S) + 'px', tb);
+      var bu = pPr && (k1(pPr, NA, 'buChar') || k1(pPr, NA, 'buAutoNum')), hasTxt = rs.some(function (r) { return /\S/.test(r.textContent); });
+      if (bu && hasTxt) { var bt; if (bu.localName === 'buChar') bt = bu.getAttribute('char'); else { auto[lvl] = (auto[lvl] || 0) + 1; var ty = bu.getAttribute('type') || 'arabicPeriod'; bt = auto[lvl] + (/Paren/.test(ty) ? ')' : '.'); }
+        var bc = pPr && k1(pPr, NA, 'buClr') ? colorOf(k1(pPr, NA, 'buClr'), ctx.th) : null;
+        el('span', 'flex:none;min-width:' + Math.max(0, -ind) + 'px;' + (bc ? 'color:' + bc : ''), row).textContent = bt; }
+      var tx = el('div', 'flex:1 1 auto;min-width:0;white-space:pre-wrap;overflow-wrap:anywhere;text-align:' + ({ ctr: 'center', r: 'right', just: 'justify' }[algn] || 'left'), row);
+      rs.forEach(function (r) { var rp = k1(r, NA, 'rPr'), s = el('span', '', tx); s.textContent = (k1(r, NA, 't') || {}).textContent || '';
+        var c = rp && k1(rp, NA, 'solidFill') ? colorOf(k1(rp, NA, 'solidFill'), ctx.th) : defColor; if (c) s.style.color = c;
+        if (rp && rp.getAttribute('sz')) s.style.fontSize = (+rp.getAttribute('sz') / 100 * fs * 12700 * S) + 'px';
+        if (attr(rp, 'b') === '1') s.style.fontWeight = '700'; if (attr(rp, 'i') === '1') s.style.fontStyle = 'italic'; if (rp && rp.getAttribute('u') && rp.getAttribute('u') !== 'none') s.style.textDecoration = 'underline';
+        if (rp && +rp.getAttribute('baseline')) s.style.verticalAlign = (+rp.getAttribute('baseline') > 0 ? 'super' : 'sub'); });
+      if (!rs.length) tx.innerHTML = '&#8203;';
+      if (kids(p, NA, 'fld').length) return; // nomor slide dsb. tidak diedit
+      tx.contentEditable = 'true'; tx.spellcheck = false; tx.className = 'pv-ed'; tx._p = p; tx._doc = ctx.doc;
+    });
+  }
+  function geomCss(prst, w, h, av) {
+    var m = Math.min(w, h), adj = function (d) { var g = av && deep(av, NA, 'gd').filter(function (x) { return /^adj1?$/.test(x.getAttribute('name')); })[0]; return g ? +String(g.getAttribute('fmla')).replace(/\D/g, '') : d; };
+    if (prst === 'roundRect') return 'border-radius:' + m * adj(16667) / 100000 + 'px;';
+    if (prst === 'round2SameRect') { var r = m * adj(16667) / 100000; return 'border-radius:' + r + 'px ' + r + 'px 0 0;'; }
+    if (prst === 'round1Rect') return 'border-radius:0 ' + m * adj(16667) / 100000 + 'px 0 0;';
+    if (prst === 'ellipse' || prst === 'flowChartConnector') return 'border-radius:50%;';
+    if (prst === 'parallelogram') { var o = m * adj(25000) / 100000; return 'clip-path:polygon(' + o + 'px 0,100% 0,calc(100% - ' + o + 'px) 100%,0 100%);'; }
+    if (prst === 'homePlate') return 'clip-path:polygon(0 0,calc(100% - ' + m * .5 + 'px) 0,100% 50%,calc(100% - ' + m * .5 + 'px) 100%,0 100%);';
+    if (prst === 'triangle') return 'clip-path:polygon(50% 0,100% 100%,0 100%);';
+    if (prst === 'downArrow' || prst === 'flowChartMerge') return 'clip-path:polygon(0 0,100% 0,50% 100%);';
+    return '';
+  }
+  function drawSp(sp, ctx, tf, layer) {
+    var spPr = k1(sp, NP, 'spPr'), xf = xfrmOf(spPr); if (!xf) return; var r = tf(xf), S = ctx.S, style = k1(sp, NP, 'style');
+    var pg = spPr && k1(spPr, NA, 'prstGeom'), prst = pg ? pg.getAttribute('prst') : (spPr && k1(spPr, NA, 'custGeom') ? 'cust' : 'rect');
+    var ln = lineOf(spPr, style, ctx.th, S), fill = fillOf(spPr, style, ctx.th);
+    var box = el('div', 'position:absolute;left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h + 'px;' + (xf.rot ? 'transform:rotate(' + xf.rot + 'deg);' : ''), layer);
+    if (/^(line|straightConnector1|bentConnector\d|curvedConnector\d)$/.test(prst) || sp.localName === 'cxnSp') {
+      if (ln) { var svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('style', 'position:absolute;left:0;top:0;overflow:visible'); svg.setAttribute('width', Math.max(1, r.w)); svg.setAttribute('height', Math.max(1, r.h));
+        var x1 = xf.fh ? r.w : 0, y1 = xf.fv ? r.h : 0, x2 = xf.fh ? 0 : r.w, y2 = xf.fv ? 0 : r.h, pa;
+        if (/^bentConnector/.test(prst)) { pa = document.createElementNS(svg.namespaceURI, 'polyline'); pa.setAttribute('points', [x1, y1, (x1 + x2) / 2, y1, (x1 + x2) / 2, y2, x2, y2].join(' ')); pa.setAttribute('fill', 'none'); }
+        else { pa = document.createElementNS(svg.namespaceURI, 'line'); pa.setAttribute('x1', x1); pa.setAttribute('y1', y1); pa.setAttribute('x2', x2); pa.setAttribute('y2', y2); }
+        pa.setAttribute('stroke', ln.c); pa.setAttribute('stroke-width', ln.w); if (ln.dash) pa.setAttribute('stroke-dasharray', ln.w * 3 + ' ' + ln.w * 2); svg.appendChild(pa); box.appendChild(svg); }
+      return;
+    }
+    var g = geomCss(prst, r.w, r.h, pg && k1(pg, NA, 'avLst'));
+    var bg = el('div', 'position:absolute;inset:0;background:' + fill + ';' + g + (ln && !/clip-path/.test(g) ? 'border:' + ln.w + 'px ' + (ln.dash ? 'dashed ' : 'solid ') + ln.c + ';' : '') + 'box-sizing:border-box;', box);
+    var ef = spPr && k1(spPr, NA, 'effectLst'); if (ef && k1(ef, NA, 'outerShdw') && !/clip-path/.test(g)) bg.style.boxShadow = '0 ' + 2 * S * 12700 + 'px ' + 6 * S * 12700 + 'px rgba(0,0,0,.25)';
+    var fc = style && k1(style, NA, 'fontRef') ? colorOf(k1(style, NA, 'fontRef'), ctx.th) : null;
+    renderText(k1(sp, NP, 'txBody'), box, ctx, fc || ctx.th.dk1c);
+  }
+  function drawPic(pic, ctx, tf, layer) {
+    var spPr = k1(pic, NP, 'spPr'), xf = xfrmOf(spPr); if (!xf) return; var r = tf(xf), bf = k1(pic, NP, 'blipFill'), bl = bf && k1(bf, NA, 'blip'), id = bl && bl.getAttributeNS(NR, 'embed');
+    var url = id && ctx.media(id); if (!url) return; var box = el('div', 'position:absolute;overflow:hidden;left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h + 'px;' + (xf.rot ? 'transform:rotate(' + xf.rot + 'deg);' : ''), layer);
+    var sr = bf && k1(bf, NA, 'srcRect'), L = +attr(sr, 'l', 0) / 1e5, T = +attr(sr, 't', 0) / 1e5, R = +attr(sr, 'r', 0) / 1e5, B = +attr(sr, 'b', 0) / 1e5, W = r.w / (1 - L - R), Hh = r.h / (1 - T - B);
+    var im = el('img', 'position:absolute;max-width:none;left:' + (-L * W) + 'px;top:' + (-T * Hh) + 'px;width:' + W + 'px;height:' + Hh + 'px', box); im.src = url;
+    var g = geomCss((k1(spPr, NA, 'prstGeom') || { getAttribute: function () { return 'rect'; } }).getAttribute('prst'), r.w, r.h); if (g) box.style.cssText += g;
+  }
+  function drawTable(gf, tbl, ctx, r, layer) {
+    var S = ctx.S, cols = deep(k1(tbl, NA, 'tblGrid'), NA, 'gridCol').map(function (c) { return +c.getAttribute('w') * S; });
+    var t = el('table', 'position:absolute;left:' + r.x + 'px;top:' + r.y + 'px;width:' + cols.reduce(function (a, b) { return a + b; }, 0) + 'px;border-collapse:collapse;table-layout:fixed;font-family:' + FONT, layer), cg = el('colgroup', '', t);
+    cols.forEach(function (w) { el('col', 'width:' + w + 'px', cg); });
+    var tp = k1(tbl, NA, 'tblPr'), tfill = tp && k1(tp, NA, 'solidFill') ? colorOf(k1(tp, NA, 'solidFill'), ctx.th) : null;
+    kids(tbl, NA, 'tr').forEach(function (tr) { var row = el('tr', 'height:' + (+tr.getAttribute('h') * S) + 'px', t);
+      kids(tr, NA, 'tc').forEach(function (tc) { if (attr(tc, 'hMerge') === '1' || attr(tc, 'vMerge') === '1') return;
+        var pr = k1(tc, NA, 'tcPr'), td = el('td', 'position:relative;vertical-align:top;padding:0;overflow:hidden;background:' + (pr && k1(pr, NA, 'solidFill') ? colorOf(k1(pr, NA, 'solidFill'), ctx.th) : pr && k1(pr, NA, 'noFill') ? 'transparent' : (tfill || 'transparent')), row);
+        if (tc.getAttribute('gridSpan')) td.colSpan = +tc.getAttribute('gridSpan'); if (tc.getAttribute('rowSpan')) td.rowSpan = +tc.getAttribute('rowSpan');
+        [['lnL', 'Left'], ['lnR', 'Right'], ['lnT', 'Top'], ['lnB', 'Bottom']].forEach(function (b) { var l = pr && k1(pr, NA, b[0]); if (!l) return; if (k1(l, NA, 'noFill')) return; var c = k1(l, NA, 'solidFill'); if (c) td.style['border' + b[1]] = Math.max(.5, +attr(l, 'w', 12700) * S) + 'px ' + (k1(l, NA, 'prstDash') && k1(l, NA, 'prstDash').getAttribute('val') !== 'solid' ? 'dashed ' : 'solid ') + colorOf(c, ctx.th); });
+        var a = { t: 'flex-start', ctr: 'center', b: 'flex-end' };
+        td.style.verticalAlign = { ctr: 'middle', b: 'bottom' }[attr(pr, 'anchor', 't')] || 'top'; var wrap = el('div', 'position:relative', td);
+        renderText(k1(tc, NA, 'txBody'), wrap, ctx, ctx.th.dk1c, { anchor: attr(pr, 'anchor', 't'), pad: (+attr(pr, 'marT', 45720) * S) + 'px ' + (+attr(pr, 'marR', 91440) * S) + 'px ' + (+attr(pr, 'marB', 45720) * S) + 'px ' + (+attr(pr, 'marL', 91440) * S) + 'px' });
+        void a; }); });
+  }
+  function chartSpec(doc, th) {
+    var pa = deep(doc, NC, 'plotArea')[0], out = { type: null, sets: [], cats: [], horiz: false, legend: null, title: null, axes: {} };
+    var tt = deep(doc, NC, 'title')[0], atd = deep(doc, NC, 'autoTitleDeleted')[0]; if (tt && !(atd && atd.getAttribute('val') === '1')) { var ts = deep(tt, NA, 't').map(function (x) { return x.textContent; }).join(''); var rp = deep(tt, NA, 'defRPr')[0] || deep(tt, NA, 'rPr')[0]; out.title = { text: ts, sz: +attr(rp, 'sz', 1400) / 100, color: rp && k1(rp, NA, 'solidFill') ? colorOf(k1(rp, NA, 'solidFill'), th) : '#595959', b: attr(rp, 'b', '1') === '1' }; }
+    var lg = deep(doc, NC, 'legend')[0]; if (lg) out.legend = attr(k1(lg, NC, 'legendPos'), 'val', 'r');
+    var num = function (el) { var o = [], fc = deep(el, NC, 'formatCode')[0]; deep(el, NC, 'pt').forEach(function (p) { o[+p.getAttribute('idx')] = +k1(p, NC, 'v').textContent; }); return { v: o, fmt: fc ? fc.textContent : 'General' }; };
+    var cats = null;
+    kids(pa, NC, 'barChart').concat(kids(pa, NC, 'lineChart'), kids(pa, NC, 'pieChart'), kids(pa, NC, 'doughnutChart')).forEach(function (ch) {
+      var ty = ch.localName.replace('Chart', ''); if (ty === 'bar' && attr(k1(ch, NC, 'barDir'), 'val', 'col') === 'bar') out.horiz = true; out.type = out.type || ty;
+      var axIds = kids(ch, NC, 'axId').map(function (a) { return a.getAttribute('val'); });
+      kids(ch, NC, 'ser').forEach(function (s) {
+        var nm = deep(k1(s, NC, 'tx') || s, NC, 'v')[0], c = k1(s, NC, 'cat'), v = num(k1(s, NC, 'val'));
+        if (c && !cats) { cats = []; deep(c, NC, 'pt').forEach(function (p) { cats[+p.getAttribute('idx')] = k1(p, NC, 'v').textContent; }); }
+        var sp = k1(s, NC, 'spPr'), col = sp && k1(sp, NA, 'solidFill') ? colorOf(k1(sp, NA, 'solidFill'), th) : null, lnc = sp && k1(sp, NA, 'ln') && k1(k1(sp, NA, 'ln'), NA, 'solidFill') ? colorOf(k1(k1(sp, NA, 'ln'), NA, 'solidFill'), th) : null;
+        var lw = sp && k1(sp, NA, 'ln') ? +attr(k1(sp, NA, 'ln'), 'w', 28575) : 28575;
+        var pts = {}; kids(s, NC, 'dPt').forEach(function (d) { var sp2 = k1(d, NC, 'spPr'); var mk = k1(d, NC, 'marker'), msp = mk && k1(mk, NC, 'spPr'); var cc = sp2 && k1(sp2, NA, 'solidFill') ? colorOf(k1(sp2, NA, 'solidFill'), th) : msp && k1(msp, NA, 'solidFill') ? colorOf(k1(msp, NA, 'solidFill'), th) : null; pts[+k1(d, NC, 'idx').getAttribute('val')] = cc; });
+        var mk = k1(s, NC, 'marker'), msp = mk && k1(mk, NC, 'spPr'), mcol = msp && k1(msp, NA, 'solidFill') ? colorOf(k1(msp, NA, 'solidFill'), th) : null;
+        var dl = k1(s, NC, 'dLbls'), sv = dl && attr(k1(dl, NC, 'showVal'), 'val') === '1', sp_ = dl && attr(k1(dl, NC, 'showPercent'), 'val') === '1', sc = dl && attr(k1(dl, NC, 'showCatName'), 'val') === '1';
+        var dfmt = dl && k1(dl, NC, 'numFmt') ? k1(dl, NC, 'numFmt').getAttribute('formatCode') : v.fmt, dpos = dl ? attr(k1(dl, NC, 'dLblPos'), 'val', '') : '';
+        var drp = dl && deep(dl, NA, 'defRPr')[0], dcol = drp && k1(drp, NA, 'solidFill') ? colorOf(k1(drp, NA, 'solidFill'), th) : null, dsz = drp ? +attr(drp, 'sz', 900) / 100 : 9, drot = dl && deep(dl, NA, 'bodyPr')[0] ? +attr(deep(dl, NA, 'bodyPr')[0], 'rot', 0) / 60000 : 0;
+        out.sets.push({ type: ty, name: nm ? nm.textContent : '', data: v.v, col: col, lnc: lnc || col, lw: lw, pts: pts, mcol: mcol, marker: mk ? attr(k1(mk, NC, 'symbol'), 'val', 'none') : (ty === 'line' ? 'none' : null), smooth: attr(k1(s, NC, 'smooth'), 'val') === '1', ax: axIds,
+          dl: (sv || sp_ || sc) ? { val: sv, pct: sp_, cat: sc, fmt: dfmt, pos: dpos, col: dcol, sz: dsz, rot: drot, b: attr(drp, 'b') === '1' } : null });
+      });
+    });
+    out.cats = cats || [];
+    deep(pa, NC, 'valAx').concat(deep(pa, NC, 'catAx')).forEach(function (a) { var tr_ = deep(k1(a, NC, 'txPr') || a, NA, 'defRPr')[0], lsz = tr_ && tr_.getAttribute('sz') ? +tr_.getAttribute('sz') / 100 : 9, lcol = tr_ && k1(tr_, NA, 'solidFill') ? colorOf(k1(tr_, NA, 'solidFill'), th) : '#595959';
+      out.axes[k1(a, NC, 'axId').getAttribute('val')] = { lsz: lsz, lcol: lcol, hideLbl: lsz < 6 || attr(k1(a, NC, 'tickLblPos'), 'val') === 'none' || /255,255,255/.test(lcol), del: attr(k1(a, NC, 'delete'), 'val') === '1', kind: a.localName, pos: attr(k1(a, NC, 'axPos'), 'val', 'l'), grid: !!k1(a, NC, 'majorGridlines'), min: k1(a, NC, 'scaling') && k1(k1(a, NC, 'scaling'), NC, 'min') ? +k1(k1(a, NC, 'scaling'), NC, 'min').getAttribute('val') : undefined, max: k1(a, NC, 'scaling') && k1(k1(a, NC, 'scaling'), NC, 'max') ? +k1(k1(a, NC, 'scaling'), NC, 'max').getAttribute('val') : undefined }; });
+    return out;
+  }
+  function fmtNum(v, f) { if (v == null || isNaN(v)) return ''; f = f || 'General'; if (/%/.test(f)) { var d = (/0\.(0+)%/.exec(f) || [0, ''])[1].length; return (v * 100).toFixed(d) + '%'; } var dd = (/0\.(0+)/.exec(f) || [0, ''])[1].length; if (/#,##0/.test(f)) return (+v).toLocaleString('en-US', { minimumFractionDigits: dd, maximumFractionDigits: dd }); if (f === 'General') return String(Math.round(v * 100) / 100); return (+v).toFixed(dd); }
+  function drawChart(spec, box, S) {
+    if (typeof Chart === 'undefined') { box.textContent = 'Grafik'; return; }
+    var px = function (pt) { return pt * 12700 * S; };
+    var inner = el('div', 'position:absolute;inset:0;display:flex;flex-direction:column', box);
+    if (spec.title && spec.title.text) el('div', 'text-align:center;font-weight:' + (spec.title.b ? 700 : 400) + ';color:' + spec.title.color + ';font-size:' + px(spec.title.sz) + 'px;font-family:' + FONT + ';padding-top:' + px(4) + 'px', inner).textContent = spec.title.text;
+    var cv = el('canvas', '', el('div', 'position:relative;flex:1;min-height:0', inner));
+    var pie = spec.type === 'pie' || spec.type === 'doughnut', axIds = {}, secondary = null;
+    if (!pie) { var first = spec.sets[0].ax; spec.sets.forEach(function (s) { if (s.ax.join() !== first.join()) secondary = s.ax; }); }
+    var ds = spec.sets.map(function (s) {
+      if (pie) return { data: s.data, backgroundColor: spec.cats.map(function (c, i) { return s.pts[i] || s.col || ['#863852', '#DDD9CA', '#888'][i % 3]; }), borderColor: '#fff', borderWidth: 1, _dl: s.dl };
+      var line = s.type === 'line', y2 = secondary && s.ax.join() === secondary.join();
+      return { type: line ? 'line' : 'bar', label: s.name, data: s.data, yAxisID: y2 ? 'y2' : 'y', order: line ? 0 : 1,
+        backgroundColor: line ? (s.mcol || s.lnc) : spec.cats.map(function (c, i) { return s.pts[i] || s.col || '#999'; }), borderColor: line ? (s.lnc || '#666') : 'transparent',
+        borderWidth: line ? Math.max(1, s.lw * S) : 0, pointRadius: line && s.marker && s.marker !== 'none' ? px(3) : 0, pointBackgroundColor: spec.cats.map(function (c, i) { return s.pts[i] || s.mcol || s.lnc; }), pointBorderColor: spec.cats.map(function (c, i) { return s.pts[i] || s.mcol || s.lnc; }),
+        tension: s.smooth ? .4 : 0, categoryPercentage: .75, barPercentage: .9, _dl: s.dl };
+    });
+    var axOf = function (ids, k) { return ids ? spec.axes[ids[k]] : null; };
+    var vA = axOf(spec.sets[0] && spec.sets[0].ax, 1), cA = axOf(spec.sets[0] && spec.sets[0].ax, 0), v2 = secondary ? spec.axes[secondary[1]] : null;
+    var tick = { font: { size: px(9), family: FONT }, color: '#595959' };
+    var dlPlugin = { id: 'pvdl', afterDatasetsDraw: function (ch) { var c = ch.ctx; ch.data.datasets.forEach(function (d, di) { var dl = d._dl; if (!dl) return; var meta = ch.getDatasetMeta(di), tot = pie ? d.data.reduce(function (a, b) { return a + (+b || 0); }, 0) : 0;
+      meta.data.forEach(function (e, i) { var v = d.data[i]; if (v == null || isNaN(v)) return; var parts = []; if (pie && dl.cat) parts.push(String(ch.data.labels[i]).split(' ').join('\n')); if (dl.val) parts.push(fmtNum(v, dl.fmt)); if (dl.pct) parts.push(Math.round(v / tot * 100) + '%');
+        var txt = parts.join(pie ? '\n' : ' '), p = e.tooltipPosition(); c.save(); c.font = (dl.b ? 'bold ' : '') + px(dl.sz) + 'px ' + FONT; c.fillStyle = dl.col || (pie ? '#fff' : '#404040'); c.textAlign = 'center'; c.textBaseline = 'middle';
+        var x = p.x, y = p.y;
+        if (!pie && d.type === 'bar') { if (dl.pos === 'inBase') { c.translate(x, e.base - px(3)); c.rotate(dl.rot * Math.PI / 180); c.textAlign = dl.rot ? 'left' : 'center'; c.fillText(txt, 0, 0); c.restore(); return; } y = dl.pos === 'outEnd' ? e.y - px(6) : (e.y + e.base) / 2; }
+        else if (!pie) { if (dl.pos === 't') y -= px(8); else if (dl.pos === 'b') y += px(8); else if (dl.pos === 'r') { x += px(10); c.textAlign = 'left'; } if (dl.pos === 'ctr' || !dl.pos) { var w = c.measureText(txt).width + px(6), h = px(dl.sz) + px(4); c.fillStyle = d.borderColor || '#666'; c.fillRect(x - w / 2, y - h / 2, w, h); c.fillStyle = dl.col || '#fff'; } }
+        else { var a = (e.startAngle + e.endAngle) / 2, rr = e.outerRadius * .6; x = e.x + Math.cos(a) * rr; y = e.y + Math.sin(a) * rr; }
+        txt.split('\n').forEach(function (l, k, arr) { c.fillText(l, x, y + (k - (arr.length - 1) / 2) * px(dl.sz) * 1.15); }); c.restore(); }); }); } };
+    var opts = { responsive: true, maintainAspectRatio: false, animation: false, events: [], layout: { padding: { top: px(10), right: px(6), left: px(4) } },
+      plugins: { legend: { display: !!spec.legend && !pie, position: { b: 'bottom', t: 'top', l: 'left', r: 'right' }[spec.legend] || 'bottom', labels: { sort: function (a, b) { return a.datasetIndex - b.datasetIndex; }, boxWidth: px(8), boxHeight: px(8), font: { size: px(9), family: FONT }, color: '#595959' } }, tooltip: { enabled: false } } };
+    if (!pie) opts.scales = { x: { display: !(cA && cA.del), grid: { display: false }, ticks: { display: !(cA && cA.hideLbl), font: { size: px(cA ? cA.lsz : 9), family: FONT }, color: cA ? cA.lcol : '#595959' }, border: { color: '#D9D9D9' } }, y: { display: !(vA && vA.del), grid: { display: !!(vA && vA.grid), color: '#EEE' }, ticks: { display: !(vA && vA.hideLbl), font: tick.font, color: tick.color }, border: { display: false }, min: vA && vA.min, max: vA && vA.max } };
+    if (secondary) opts.scales.y2 = { display: !(v2 && v2.del), position: 'right', grid: { display: false }, ticks: { display: !(v2 && v2.hideLbl), font: tick.font, color: tick.color }, border: { display: false }, min: v2 && v2.min, max: v2 && v2.max };
+    if (false) { var all = []; ds.forEach(function (d) { d.data.forEach(function (v) { if (v != null && !isNaN(v)) all.push(+v); }); }); if (all.length && spec.type === 'line') { var mn = Math.min.apply(0, all), mx = Math.max.apply(0, all), pd = (mx - mn) * .25 || 5; opts.scales.y.suggestedMin = mn - pd; opts.scales.y.suggestedMax = mx + pd; } }
+    else if (secondary) { var a2 = []; ds.forEach(function (d) { if (d.yAxisID === 'y2') d.data.forEach(function (v) { if (v != null) a2.push(+v); }); }); if (a2.length) { var mn2 = Math.min.apply(0, a2); opts.scales.y2.min = opts.scales.y2.min != null ? opts.scales.y2.min : Math.max(0, mn2 - (1 - mn2) * 2.5); opts.scales.y2.max = opts.scales.y2.max != null ? opts.scales.y2.max : 1.02; } }
+    var chart = new Chart(cv, { type: pie ? spec.type : 'bar', data: { labels: spec.cats, datasets: ds }, options: opts, plugins: [dlPlugin] }); return chart;
+  }
+  function renderSlide(files, path, host, Wpx) {
+    var ld = function (p) { return files[p] ? new DOMParser().parseFromString(fflate.strFromU8(files[p]), 'application/xml') : null; };
+    var pres = ld('ppt/presentation.xml'), sz = deep(pres, NP, 'sldSz')[0], SW = +sz.getAttribute('cx'), SH = +sz.getAttribute('cy'), S = Wpx / SW;
+    var thd = ld('ppt/theme/theme1.xml'), th = {}; deep(thd, NA, 'clrScheme')[0] && Array.prototype.forEach.call(deep(thd, NA, 'clrScheme')[0].childNodes, function (c) { if (c.nodeType !== 1) return; var x = c.firstElementChild || c.firstChild; while (x && x.nodeType !== 1) x = x.nextSibling; if (x) th[c.localName] = x.getAttribute('val') === 'windowText' || x.localName === 'sysClr' ? (x.getAttribute('lastClr') || (c.localName === 'dk1' ? '000000' : 'FFFFFF')) : x.getAttribute('val'); });
+    th.dk1c = '#' + (th.dk1 || '000000');
+    var doc = PV.docs[path], relP = path.replace('slides/', 'slides/_rels/') + '.rels', rels = {};
+    if (files[relP]) deep(ld(relP), 'http://schemas.openxmlformats.org/package/2006/relationships', 'Relationship').forEach(function (r) { rels[r.getAttribute('Id')] = 'ppt/' + r.getAttribute('Target').replace(/^\.\.\//, ''); });
+    var media = function (id) { var p = rels[id]; if (!p || !files[p]) return null; PV.urls[p] = PV.urls[p] || URL.createObjectURL(new Blob([files[p]], { type: /\.png$/i.test(p) ? 'image/png' : /\.svg$/i.test(p) ? 'image/svg+xml' : 'image/jpeg' })); return PV.urls[p]; };
+    var ctx = { S: S, th: th, doc: doc, media: media, defSz: 1800 };
+    var slide = el('div', 'position:relative;width:' + Wpx + 'px;height:' + SH * S + 'px;background:#fff;overflow:hidden;font-family:' + FONT + ';color:#000;box-shadow:0 4px 24px rgba(0,0,0,.18);border-radius:4px', host);
+    var bgf = deep(doc, NP, 'bg')[0]; if (bgf) { var bpr = k1(bgf, NP, 'bgPr'); if (bpr) slide.style.background = fillOf(bpr, null, th); }
+    var walk = function (tree, tf) {
+      Array.prototype.forEach.call(tree.childNodes, function (n) {
+        if (n.nodeType !== 1 || n.namespaceURI !== NP) return;
+        if (n.localName === 'sp' || n.localName === 'cxnSp') drawSp(n, ctx, tf, slide);
+        else if (n.localName === 'pic') drawPic(n, ctx, tf, slide);
+        else if (n.localName === 'grpSp') { var gx = xfrmOf(k1(n, NP, 'grpSpPr')); if (!gx) return walk(n, tf); var co = k1(gx.el, NA, 'chOff'), ce = k1(gx.el, NA, 'chExt'), cx = +attr(co, 'x', 0), cy = +attr(co, 'y', 0), cw = +attr(ce, 'cx', gx.w) || 1, ch = +attr(ce, 'cy', gx.h) || 1;
+          walk(n, function (x) { return tf({ x: gx.x + (x.x - cx) * gx.w / cw, y: gx.y + (x.y - cy) * gx.h / ch, w: x.w * gx.w / cw, h: x.h * gx.h / ch }); }); }
+        else if (n.localName === 'graphicFrame') { var xf = xfrmOf(k1(n, NP, 'xfrm') ? n : n), x0 = k1(n, NP, 'xfrm'), o = k1(x0, NA, 'off'), e = k1(x0, NA, 'ext'), r = tf({ x: +attr(o, 'x', 0), y: +attr(o, 'y', 0), w: +attr(e, 'cx', 0), h: +attr(e, 'cy', 0) }); void xf;
+          var tbl = deep(n, NA, 'tbl')[0]; if (tbl) return drawTable(n, tbl, ctx, r, slide);
+          var cref = deep(n, NC, 'chart')[0]; if (cref) { var cp = rels[cref.getAttributeNS(NR, 'id')]; if (!cp || !files[cp]) return; var box = el('div', 'position:absolute;left:' + r.x + 'px;top:' + r.y + 'px;width:' + r.w + 'px;height:' + r.h + 'px', slide); PV.charts.push({ box: box, spec: chartSpec(ld(cp), th), S: S }); } }
+      });
+    };
+    walk(deep(doc, NP, 'spTree')[0], function (x) { return { x: x.x * S, y: x.y * S, w: x.w * S, h: x.h * S }; });
+    return slide;
+  }
+  function openPreview() {
+    if (!EV) return toast('Upload detail dulu', true);
+    try {
+      if (!PV) { var files = makeFiles(); PV = { files: files, docs: {}, urls: {}, charts: [], dirty: false };
+        Object.keys(files).filter(function (k) { return /^ppt\/slides\/slide\d+\.xml$/.test(k); }).forEach(function (k) { PV.docs[k] = new DOMParser().parseFromString(fflate.strFromU8(files[k]), 'application/xml'); }); }
+      var ov = $('ppPv'); if (!ov) { ov = el('div', '', document.body); ov.id = 'ppPv'; ov.className = 'pv-ov';
+        ov.innerHTML = '<div class="pv-bar"><b>Pratinjau slide · klik teks atau sel tabel untuk mengedit</b><span class="pv-st" id="ppPvSt"></span><button class="btn sm ghost" id="ppPvRe" type="button">&#8634; Buat ulang dari data</button><button class="btn sm" id="ppPvDl" type="button">&#11015; Download PPT</button><button class="btn sm ghost" id="ppPvX" type="button">&#10005; Tutup</button></div><div class="pv-body" id="ppPvBody"></div>';
+        $('ppPvX').addEventListener('click', function () { ov.hidden = true; document.body.style.overflow = ''; });
+        $('ppPvDl').addEventListener('click', buildPPT);
+        $('ppPvRe').addEventListener('click', function () { if (PV && PV.dirty && !confirmLite()) return; dropPV(); openPreview(); toast('Slide dibuat ulang dari data dan teks terbaru'); });
+        ov.addEventListener('keydown', function (e) { if (e.key === 'Escape') { ov.hidden = true; document.body.style.overflow = ''; } else if (e.key === 'Enter' && e.target.classList.contains('pv-ed')) { e.preventDefault(); e.target.blur(); } });
+        ov.addEventListener('paste', function (e) { if (!e.target.classList || !e.target.classList.contains('pv-ed')) return; e.preventDefault(); var t = (e.clipboardData || window.clipboardData).getData('text').replace(/\s*\n\s*/g, ' '); document.execCommand('insertText', false, t); });
+        ov.addEventListener('input', function (e) { var t = e.target; if (!t._p) return; var v = t.innerText.replace(/\u200b/g, '').replace(/\n/g, ' '); paraSet(t._doc, t._p, v); PV.dirty = true; $('ppPvSt').textContent = 'Ada perubahan, ikut terbawa saat Download PPT'; });
+        ov.addEventListener('focusin', function (e) { if (e.target._p) e.target.parentNode.classList.add('pv-on'); });
+        ov.addEventListener('focusout', function (e) { if (e.target._p) e.target.parentNode.classList.remove('pv-on'); });
+        window.addEventListener('resize', function () { if (!ov.hidden) fitPv(); }); }
+      ov.hidden = false; document.body.style.overflow = 'hidden'; $('ppPvSt').textContent = PV.dirty ? 'Ada perubahan, ikut terbawa saat Download PPT' : '';
+      var body = $('ppPvBody'); PV.charts.forEach(function (c) { if (c.chart) c.chart.destroy(); }); PV.charts = []; body.innerHTML = '';
+      Object.keys(PV.docs).sort().forEach(function (p, i) { var wrap = el('div', '', body); wrap.className = 'pv-wrap'; el('div', '', wrap).className = 'pv-no'; wrap.firstChild.textContent = 'Slide ' + (i + 1); var sc = el('div', '', wrap); sc.className = 'pv-sc'; renderSlide(PV.files, p, sc, 1280); });
+      PV.charts.forEach(function (c) { c.chart = drawChart(c.spec, c.box, c.S); });
+      fitPv();
+    } catch (e) { console.error(e); toast('Gagal membuat pratinjau: ' + e.message, true); }
+  }
+  function confirmLite() { var b = $('ppPvRe'); if (b._armed) { b._armed = false; return true; } b._armed = true; b.textContent = 'Klik lagi: editan di pratinjau akan hilang'; setTimeout(function () { b._armed = false; b.innerHTML = '&#8634; Buat ulang dari data'; }, 4000); return false; }
+  function fitPv() { var body = $('ppPvBody'); if (!body) return; var w = Math.min(1280, body.clientWidth - 32), k = w / 1280; Array.prototype.forEach.call(body.querySelectorAll('.pv-sc'), function (sc) { var s = sc.firstChild; s.style.transformOrigin = '0 0'; s.style.transform = 'scale(' + k + ')'; sc.style.width = 1280 * k + 'px'; sc.style.height = s.offsetHeight * k + 'px'; }); }
+  function dropPV() { if (!PV) return; Object.keys(PV.urls).forEach(function (k) { URL.revokeObjectURL(PV.urls[k]); }); PV.charts.forEach(function (c) { if (c.chart) c.chart.destroy(); }); PV = null; }
 
   /* ---------- impor riwayat dari PPT lama ---------- */
   async function importPPT(file) {
@@ -980,6 +1237,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     $('ppTgt').value = H.target || 95;
     $('ppReset').addEventListener('click', function () { if (!EV) return; TX = null; render(); toast('Teks dikembalikan ke versi otomatis'); });
     $('ppPpt').addEventListener('click', buildPPT);
+    $('ppPvBtn').addEventListener('click', openPreview);
     $('ppSave').addEventListener('click', saveCurrent);
     $('ppHist').addEventListener('change', function (e) { var t = e.target, v = t.value;
       if (t.dataset.m != null) { var m = H.monthly[+t.dataset.m]; if (t.dataset.f === 'l') m.l = v.trim().toUpperCase(); else m[t.dataset.f] = numOrNull(v); }
@@ -1406,7 +1664,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <div class="pp-grid"><div><div class="od-tl">Realisasi PS/PI per Area (%)</div><div class="scroll" id="ppArea"></div></div><div><div class="od-tl">Bottom 5 Branch</div><div class="scroll" id="ppBot"></div></div></div>
 <div class="od-tl" style="margin-top:16px">3. Teks slide (otomatis dari detail, boleh diedit)</div>
 <div class="pp-texts" id="ppTexts"></div>
-<div class="od-btns" style="margin-top:14px"><button class="btn big" id="ppPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="ppSave" type="button">&#128190; Simpan periode ini ke riwayat</button><button class="btn ghost" id="ppReset" type="button">&#8635; Kembalikan teks otomatis</button></div>
+<div class="od-btns" style="margin-top:14px"><button class="btn big" id="ppPvBtn" type="button">&#128065; Preview &amp; edit slide</button><button class="btn big ghost" id="ppPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="ppSave" type="button">&#128190; Simpan periode ini ke riwayat</button><button class="btn ghost" id="ppReset" type="button">&#8635; Kembalikan teks otomatis</button></div>
 </div>
 <details class="pp-hist" id="ppHist"><summary>Riwayat untuk grafik & tabel tren (bisa diedit)</summary>
 <div class="pp-imp"><button class="btn ghost sm" id="ppImpBtn" type="button">&#128229; Impor riwayat dari PPT lama</button><input type="file" id="ppImp" accept=".pptx" data-nogate hidden><span class="muted" id="ppImpSt">Upload PPT Evaluasi PS–PI minggu lalu untuk mengisi riwayat bulanan, mingguan per area, dan nilai branch.</span></div>
