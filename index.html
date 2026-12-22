@@ -596,7 +596,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <div class="module" id="mod-od" style="--c:#6C8EBF"><div class="modhead"><h1>Detail Adjustment</h1><div>Upload file detail, kolom <b>AREA, REGION, BRANCH, SA</b> ditambahkan otomatis berdasarkan STO. Semua proses di browser Anda, file tidak dikirim ke mana pun.</div></div>
 <main class="od-main">
 <div class="od-card"><div class="od-type"><div class="od-tl">1. Pilih jenis detail</div><div class="od-chips" id="odTypes"><button type="button" data-t="Detail Open">Detail Open</button><button type="button" data-t="Detail Close">Detail Close</button><button type="button" data-t="Detail SQM">Detail SQM</button><button type="button" data-t="Detail Outstanding Saldo">Detail Outstanding Saldo</button></div></div><div class="od-tl">2. Upload file</div><div id="odDrop" class="od-drop"><b>Klik atau tarik file detail ke sini</b><div class="muted">.txt (pemisah |), .csv, atau .xlsx. File ratusan MB tetap bisa, tunggu progresnya.</div></div><input type="file" id="odFile" accept=".txt,.csv,.tsv,.xlsx,.xlsm,.xls" hidden>
-<div id="odProg" class="od-prog" hidden><div class="od-bar"><div id="odBar"></div></div><span id="odProgTxt"></span></div></div>
+<div id="odLoaded" class="od-loaded" hidden><span>&#128196; <b id="odFname"></b></span><button class="btn od-del" id="odReset" type="button">&#128465; Hapus detail &amp; upload baru</button></div><div id="odProg" class="od-prog" hidden><div class="od-bar"><div id="odBar"></div></div><span id="odProgTxt"></span></div></div>
 <div id="odRes" hidden>
 <div class="od-card"><div class="od-kpis" id="odKpis"></div></div>
 <div class="od-card"><div class="od-h"><h3>3. Pilih kolom yang diambil</h3><span class="muted" id="odColInfo"></span><input id="odColSearch" class="od-in" placeholder="Cari kolom..."><button class="btn ghost sm" id="odColAll" type="button">Pilih semua</button><button class="btn ghost sm" id="odColNone" type="button">Kosongkan</button></div><div class="od-cols" id="odCols"></div></div>
@@ -3189,6 +3189,7 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
 .od-f{border:1px solid #DDE5F0;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:#FAFCFF}.od-f-top{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.od-f select{padding:7px;border:1px solid #ccc;border-radius:8px;font:inherit;font-size:13px;min-width:200px}.od-f .x{margin-left:auto;border:0;background:none;color:#B33;font-weight:700;cursor:pointer;font-size:13px}
 .od-vals{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:2px 12px;max-height:200px;overflow:auto;font-size:12.5px;margin-top:8px}.od-vals label{display:flex!important;flex-direction:row!important;gap:6px;align-items:center;margin:0;cursor:pointer}.od-vals input{width:auto!important;margin:0}.od-vals small{color:#8A94A6;margin-left:auto}
 .od-prev{margin-top:12px;overflow:auto;max-height:360px}.od-prev table{border-collapse:collapse;font-size:12px;white-space:nowrap}.od-prev th,.od-prev td{border:1px solid #E5EAF2;padding:4px 8px}.od-prev th{background:#F1F5FB;position:sticky;top:0}
+.od-loaded{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:12px;padding:10px 14px;background:#F1F5FB;border-radius:12px;font-size:13px}.od-loaded[hidden]{display:none}.od-loaded span{margin-right:auto}.btn.od-del{background:#C9473F}.btn.od-del:hover{background:#A83A33}
 .od-tbl{max-height:420px;overflow:auto}.od-tbl table{width:100%;border-collapse:collapse;font-size:13px}.od-tbl th,.od-tbl td{padding:6px 10px;border-bottom:1px solid #EEF1F6;text-align:left}.od-tbl th{position:sticky;top:0;background:#fff}.od-tbl td.n{text-align:right}
 </style>
 <script>
@@ -3245,6 +3246,7 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
     if(st.stoIdx<0)$('odNote').textContent='Kolom STO tidak ditemukan, jadi AREA/REGION/BRANCH/SA berisi "(TIDAK TERMAPPING)".';
     renderCols(); renderFilters(); renderTbl(); $('odRes').hidden=false;
     var s=$('odSummary'); if(s)s.textContent='Terakhir: '+st.type+' - '+st.file.name+' ('+fmt(st.rows)+' baris)';
+    $('odFname').textContent=st.type+' - '+st.file.name+' ('+fmt(st.rows)+' baris)'; $('odLoaded').hidden=false; $('odDrop').hidden=true;
   }
   // ---------- kolom ----------
   function renderCols(){var q=($('odColSearch').value||'').toUpperCase();
@@ -3327,6 +3329,7 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
     $('odColNone').onclick=function(){st.sel=st.cols.map(function(){return false;});renderCols();};
     $('odAddF').onclick=addFilter; $('odApply').onclick=apply;
     $('odTxt').onclick=dlTxt;$('odXlsx').onclick=dlXlsx;
+    $('odReset').onclick=function(){st=null;FILTERS=[];$('odRes').hidden=true;$('odProg').hidden=true;$('odLoaded').hidden=true;$('odDrop').hidden=false;$('odPrev').innerHTML='';$('odNote').textContent='';$('odFilters').innerHTML='';var s=$('odSummary');if(s)s.textContent='';window.scrollTo(0,0);};
   }
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
