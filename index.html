@@ -1667,7 +1667,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <details class="lh-set"><summary>Pengaturan koneksi Google Sheet</summary><label>URL Web App Google Apps Script<input id="lhUrl" placeholder="https://script.google.com/macros/s/.../exec"></label><button class="btn ghost" id="lhSaveUrl" type="button">Simpan</button></details></main></div>
 <div class="module" id="mod-od" style="--c:#6C8EBF"><div class="modhead"><h1>Detail Adjustment</h1><div>Upload file detail, kolom <b>AREA, REGION, BRANCH, SA</b> ditambahkan otomatis berdasarkan STO. Semua proses di browser Anda, file tidak dikirim ke mana pun.</div></div>
 <main class="od-main">
-<div class="od-card"><div class="od-type"><div class="od-tl">1. Pilih jenis detail</div><div class="od-chips" id="odTypes"><button type="button" data-t="Detail Open">Detail Open</button><button type="button" data-t="Detail Close">Detail Close</button><button type="button" data-t="Detail SQM">Detail SQM</button><button type="button" data-t="Detail Outstanding Saldo">Detail Outstanding Saldo</button></div></div><div class="od-tl">2. Upload file</div><div id="odDrop" class="od-drop"><b>Klik atau tarik file detail ke sini</b><div class="muted">.txt (pemisah |), .csv, atau .xlsx. File ratusan MB tetap bisa, tunggu progresnya.</div></div><input type="file" id="odFile" accept=".txt,.csv,.tsv,.xlsx,.xlsm,.xls" hidden>
+<div class="od-card"><div class="od-type"><div class="od-tl">1. Pilih jenis detail <span class="muted" style="font-weight:400">(opsional, terdeteksi otomatis dari kolom file)</span></div><div class="od-chips" id="odTypes"><button type="button" data-t="Detail Open">Detail Open</button><button type="button" data-t="Detail Close">Detail Close</button><button type="button" data-t="Detail SQM">Detail SQM</button><button type="button" data-t="Detail Outstanding Saldo">Detail Outstanding Saldo</button></div></div><div class="od-tl">2. Upload file</div><div id="odDrop" class="od-drop"><b>Klik atau tarik file detail ke sini</b><div class="muted">.txt (pemisah |), .csv, atau .xlsx. File ratusan MB tetap bisa, tunggu progresnya.</div></div><input type="file" id="odFile" accept=".txt,.csv,.tsv,.xlsx,.xlsm,.xls" hidden>
 <div id="odLoaded" class="od-loaded" hidden><span>&#128196; <b id="odFname"></b></span><button class="btn od-del" id="odReset" type="button">&#128465; Hapus detail &amp; upload baru</button></div><div id="odProg" class="od-prog" hidden><div class="od-bar"><div id="odBar"></div></div><span id="odProgTxt"></span></div></div>
 <div id="odRes" hidden>
 <div class="od-card"><div class="od-kpis" id="odKpis"></div></div>
@@ -4348,7 +4348,14 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
     if(d!==','&&d!==';')return line.split(d);
     var out=[],f='',q=false;for(var i=0;i<line.length;i++){var c=line[i];if(q){if(c==='"'){if(line[i+1]==='"'){f+='"';i++;}else q=false;}else f+=c;}else if(c==='"')q=true;else if(c===d){out.push(f);f='';}else f+=c;}out.push(f);return out;}
   function guessDelim(h){var best='|',n=-1;['|','\t',';',','].forEach(function(d){var c=h.split(d).length;if(c>n){n=c;best=d;}});return best;}
-  function findSto(h){var u=h.map(function(x){return String(x).trim().toUpperCase();});var i=u.indexOf('STO');if(i<0)i=u.findIndex(function(x){return /(^|_)STO($|_)/.test(x)&&!/STATUS/.test(x);});return i;}
+  function findSto(h){var u=h.map(function(x){return String(x).trim().toUpperCase();});var i=u.indexOf('STO');if(i<0)i=u.findIndex(function(x){return /(^|_)STO($|_)/.test(x)&&!/STATUS/.test(x);});if(i<0)i=u.indexOf('CMDF');return i;}
+  function detectType(h,name){var u={};h.forEach(function(x){u[String(x).trim().toUpperCase()]=1;});
+    if(u.TYPE_SQM||u.DPER_OPEN||/sqm/i.test(name))return 'Detail SQM';
+    if(u.CMDF&&u.TANGGAL_OPEN)return 'Detail Outstanding Saldo';
+    if(u.NPER||/open_dtl/i.test(name))return 'Detail Open';
+    if(u.TTR_OPEN_TCLOSE||u.COMPLY24||/close_dtl/i.test(name))return 'Detail Close';
+    return '';}
+  function markType(t){Array.prototype.forEach.call($('odTypes').querySelectorAll('button'),function(x){x.classList.toggle('on',x.getAttribute('data-t')===t);});$('odTypes').classList.remove('need');}
   function streamText(file,label,onHeader,onRow,done){
     var CH=8*1024*1024,pos=0,rest='',dec=new TextDecoder('utf-8'),hdr=null,d='|',stop=false;
     function next(){
@@ -4367,10 +4374,9 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
   function full(r){var m=st.stoIdx>=0?look(r[st.stoIdx]):look('');var o=r.slice(0,st.header.length);while(o.length<st.header.length)o.push('');return o.concat(m);}
   // ---------- tahap 1: baca & kumpulkan nilai unik ----------
   function analyze(file){
-    if(!TYPE){$('odTypes').classList.add('need');$('odDrop').querySelector('b').textContent='Pilih jenis detail dulu di atas';return;}
     st={type:TYPE,file:file,rows:0,stoIdx:-1}; FILTERS=[];
     $('odRes').hidden=true;$('odNote').textContent='';$('odPrev').innerHTML='';
-    function onHeader(h,d){st.header=h.map(function(x,i){return String(x).trim()||('KOLOM_'+(i+1));});st.delim=d;st.stoIdx=findSto(st.header);st.cols=st.header.concat(ADD);
+    function onHeader(h,d){h=h.slice();while(h.length&&!String(h[h.length-1]).trim())h.pop();st.header=h.map(function(x,i){return String(x).trim()||('KOLOM_'+(i+1));});st.delim=d;st.stoIdx=findSto(st.header);var dt=detectType(st.header,file.name);if(!TYPE&&dt){TYPE=dt;markType(dt);}st.type=TYPE||'Detail';st.warn=dt&&TYPE&&dt!==TYPE?dt:'';st.cols=st.header.concat(ADD);
       st.dv=st.cols.map(function(){return new Map();});st.over=st.cols.map(function(){return false;});}
     function onRow(r){st.rows++;var f=full(r);for(var c=0;c<f.length;c++){if(st.over[c])continue;var m=st.dv[c],v=f[c];m.set(v,(m.get(v)||0)+1);if(m.size>MAXV){st.over[c]=true;st.dv[c]=null;}}}
     if(/\.xls[xm]?$/i.test(file.name)){
@@ -4382,8 +4388,8 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
   function finish(){
     prog(1,'Selesai dibaca');
     var bi=st.cols.length-2, br=st.dv[bi]?st.dv[bi].size:0, un=st.dv[bi]?(st.dv[bi].get('(TIDAK TERMAPPING)')||0):0;
-    $('odKpis').innerHTML=[['Jenis',st.type],['Total baris',fmt(st.rows)],['Kolom asli',fmt(st.header.length)],['Branch',fmt(br)],['STO tidak termapping',fmt(un)]].map(function(k){return '<div class="od-kpi"><b>'+esc(k[1])+'</b><span>'+k[0]+'</span></div>';}).join('');
-    if(st.stoIdx<0)$('odNote').textContent='Kolom STO tidak ditemukan, jadi AREA/REGION/BRANCH/SA berisi "(TIDAK TERMAPPING)".';
+    $('odKpis').innerHTML=[['Jenis',st.type],['Total baris',fmt(st.rows)],['Kolom asli',fmt(st.header.length)],['Branch',fmt(br)],[(st.stoIdx>=0&&st.header[st.stoIdx]!=='STO'?st.header[st.stoIdx]:'STO')+' tidak termapping',fmt(un)]].map(function(k){return '<div class="od-kpi"><b>'+esc(k[1])+'</b><span>'+k[0]+'</span></div>';}).join('');
+    var notes=[];if(st.stoIdx<0)notes.push('Kolom STO tidak ditemukan, jadi AREA/REGION/BRANCH/SA berisi "(TIDAK TERMAPPING)".');else notes.push('AREA/REGION/BRANCH/SA dipetakan dari kolom '+st.header[st.stoIdx]+'.');if(st.warn)notes.push('Perhatian: isi file ini terlihat seperti '+st.warn+', bukan '+st.type+'. Klik jenis yang benar lalu upload ulang bila perlu.');$('odNote').textContent=notes.join(' ');
     renderCols(); renderFilters(); renderTbl(); $('odRes').hidden=false;
     var s=$('odSummary'); if(s)s.textContent='Terakhir: '+st.type+' - '+st.file.name+' ('+fmt(st.rows)+' baris)';
     $('odFname').textContent=st.type+' - '+st.file.name+' ('+fmt(st.rows)+' baris)'; $('odLoaded').hidden=false; $('odDrop').hidden=true;
