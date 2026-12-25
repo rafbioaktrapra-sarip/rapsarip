@@ -3833,6 +3833,13 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   /* ---------- hitung evaluasi ---------- */
   function periodFrom(name) { var m = /(?:^|[^A-Za-z0-9])(W\d|FM)\s*[-_ ]?\s*(Jan|Feb|Mar|Apr|Mei|May|Jun|Jul|Agu|Agt|Aug|Sep|Okt|Oct|Nov|Des|Dec)[a-z]*\.?\s*'?(\d{2,4})?/i.exec(String(name || '')); return m ? { lbl: m[1].toUpperCase() + ' ' + m[2].charAt(0).toUpperCase() + m[2].slice(1, 3).toLowerCase(), yr: m[3] || '' } : null; }
   // tabel isi data grafik: Periode / Realisasi / Target, Ach = Realisasi ÷ Target × 100
+  // rentang grafik (Dari–Sampai, berdasarkan label periode)
+  function allPts(ev) { return ev.trend.concat(ev.progPt ? [ev.progPt] : []); }
+  function rangeIdx(ev) { var A = allPts(ev), L = A.map(function (t) { return String(t[0]).toUpperCase(); }), a = S.rgFrom ? L.indexOf(String(S.rgFrom).toUpperCase()) : 0, b = S.rgTo ? L.indexOf(String(S.rgTo).toUpperCase()) : A.length - 1;
+    if (a < 0) a = 0; if (b < 0) b = A.length - 1; if (a > b) { var x = a; a = b; b = x; } return [a, b]; }
+  function chartPts(ev) { var r = rangeIdx(ev); return allPts(ev).slice(r[0], r[1] + 1); }
+  function rangePicker(ev) { var A = allPts(ev), r = rangeIdx(ev), opt = function (sel) { return A.map(function (t, i) { return '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + esc(t[0]) + '</option>'; }).join(''); };
+    return '<div class="row" style="gap:8px;align-items:center;margin:-4px 0 6px;flex-wrap:wrap"><span class="muted">Rentang grafik:</span><label style="display:flex;flex-direction:row;align-items:center;gap:4px;margin:0;font-size:12.5px">Dari <select id="evRgA" style="width:auto;padding:4px 8px;margin:0">' + opt(r[0]) + '</select></label><label style="display:flex;flex-direction:row;align-items:center;gap:4px;margin:0;font-size:12.5px">Sampai <select id="evRgB" style="width:auto;padding:4px 8px;margin:0">' + opt(r[1]) + '</select></label><button class="btn ghost" type="button" id="evRgAll" style="padding:4px 10px">Semua</button><span class="muted">' + (r[1] - r[0] + 1) + ' dari ' + A.length + ' titik · berlaku juga di PPT</span></div>'; }
   function trendEditor(ev) {
     var tg0 = ev.target != null ? ev.target : 99.4, cell = function (i, f, v) { return '<td><input class="ev-in" data-tr="' + i + '" data-tf="' + f + '" value="' + (v == null ? '' : v) + '"' + (f === 't' ? ' placeholder="' + trimNum(tg0) + '"' : '') + (f === 'l' ? ' style="width:80px"' : ' style="width:64px"') + '></td>'; };
     var rows = S.trend.map(function (t, i) { var tg = t[3] != null ? t[3] : tg0, re = t[2] != null ? t[2] : (t[1] != null ? +(t[1] * tg / 100).toFixed(2) : null);
@@ -3967,7 +3974,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       var ok = ev.ach >= 100;
       h.push('<div class="ev-top"><div class="card ev-kpi"><div class="tile-t">Ach FFG Nasional</div><div class="ev-ach">' + ev.ach.toFixed(1) + '%</div><div class="muted">(Real ' + f2(ev.real) + '%)</div><div class="ev-st ' + (ok ? 'ok' : 'nok') + '">' + (ok ? '✓ ACHIEVE' : '✕ NOT ACHIEVE') + '</div><div class="muted">Target ' + trimNum(ev.target) + '%</div>' +
         '<table class="tbl sm" style="margin-top:10px"><tbody><tr><td>Comply</td><td>' + fN(ev.comply) + '</td></tr><tr><td>Not Comply</td><td>' + fN(ev.nc) + '</td></tr><tr class="tot"><td>Jumlah Tiket</td><td>' + fN(ev.ps) + '</td></tr></tbody></table></div>' +
-        '<div class="card"><h2>FFG Nasional (Ach, Realisasi, Target)</h2><div class="chartbox" style="height:280px"><canvas id="evTrend" aria-label="Trend Ach FFG nasional"></canvas></div><details style="margin-top:8px" id="evTrEd"' + (S._trOpen ? ' open' : '') + '><summary class="muted">Isi / ubah data grafik</summary>' + trendEditor(ev) + '</details></div>' +
+        '<div class="card"><h2>FFG Nasional (Ach, Realisasi, Target)</h2>' + rangePicker(ev) + '<div class="chartbox" style="height:280px"><canvas id="evTrend" aria-label="Trend Ach FFG nasional"></canvas></div><details style="margin-top:8px" id="evTrEd"' + (S._trOpen ? ' open' : '') + '><summary class="muted">Isi / ubah data grafik</summary>' + trendEditor(ev) + '</details></div>' +
         '<div class="card"><h2>Growth WoW FFG</h2><div class="scroll"><table class="tbl sm" id="evGrowth"><thead><tr><th>Area</th>' + S.hist.labels.map(function (l, i) { return '<th><input data-hl="' + i + '" value="' + esc(l) + '" class="ev-in"></th>'; }).join('') + '<th>' + esc(ev.period) + '</th><th>Gwth</th></tr></thead><tbody>' +
         ev.growth.map(function (r) { return '<tr' + (r.name === 'TOTAL' ? ' class="tot"' : '') + '><td>' + esc(r.name) + '</td>' + r.hist.map(function (v, i) { return '<td><input data-ha="' + esc(r.name) + '" data-hi="' + i + '" value="' + (v == null ? '' : v) + '" class="ev-in"></td>'; }).join('') + '<td><b>' + f2(r.cur) + '%</b></td><td class="' + (r.g == null ? '' : r.g >= 0 ? 'up' : 'dn') + '">' + sgn(r.g) + '</td></tr>'; }).join('') +
         '</tbody></table></div><div class="row" style="margin-top:8px;gap:8px"><button class="btn ghost" id="evRoll">Simpan ' + esc(ev.period) + ' ke histori</button><span class="muted">Nilai histori bisa diketik langsung. Tombol ini menggeser kolom: ' + esc(S.hist.labels[0]) + ' dibuang, ' + esc(ev.period) + ' masuk.</span></div></div></div>');
@@ -4033,6 +4040,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     on('evPPT', function () { buildPPT(); });
     var p = $('evPeriod'); if (p) p.onchange = function () { S.period = this.value.trim(); save(); render(); };
     var t = $('evTarget'); if (t) t.onchange = function () { S.target = num(this.value); save(); render(); };
+    var rgA = $('evRgA'), rgB = $('evRgB'), A0 = allPts(ev);
+    if (rgA) { var rg = function () { var a = +rgA.value, b = +rgB.value; if (a > b) { var x = a; a = b; b = x; } S.rgFrom = a === 0 ? '' : A0[a][0]; S.rgTo = b === A0.length - 1 ? '' : A0[b][0]; save(); render(); }; rgA.onchange = rg; rgB.onchange = rg; $('evRgAll').onclick = function () { S.rgFrom = S.rgTo = ''; save(); render(); }; }
     var ed = $('evTrEd'); if (ed) { ed.ontoggle = function () { S._trOpen = ed.open; save(); };
       ed.onchange = function (e) { var t = e.target, i = t.dataset.tr; if (i == null) return; var r = S.trend[+i], tg0 = ev.target != null ? ev.target : 99.4, v = t.value.trim().replace(',', '.');
         if (t.dataset.tf === 'l') r[0] = v || 'Periode'; else { var n = v === '' ? null : num(v); var re = t.dataset.tf === 'r' ? n : (r[2] != null ? r[2] : (r[1] != null ? r[1] * ((r[3] != null ? r[3] : tg0)) / 100 : null)), tg = t.dataset.tf === 't' ? n : r[3];
@@ -4070,7 +4079,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if (!window.Chart) return;
     var c1 = $('evTrend');
     if (c1) {
-      var TP = ev.trend.concat(ev.progPt ? [ev.progPt] : []), lbl = TP.map(function (t) { return t[0]; }), last = TP.length - 1, hasProg = !!ev.progPt;
+      var TP = chartPts(ev), lbl = TP.map(function (t) { return t[0]; }), last = TP.length - 1, hasProg = last >= 0 && /^PROG/i.test(TP[last][0]);
       var dash = function (ctx) { return hasProg && ctx.p1DataIndex === last ? [5, 4] : undefined; };
       var mk = function (name, ix, col, box, txt, pos) { return { label: name, data: TP.map(function (t) { return t[ix]; }), borderColor: col, backgroundColor: col, borderWidth: 3, pointRadius: 5, pointHoverRadius: 7, tension: 0.4, segment: { borderDash: dash }, _box: box, _txt: txt, _pos: pos }; };
       var boxLbl = { id: 'boxLbl', afterDatasetsDraw: function (ch) { var c = ch.ctx; c.save(); c.font = '700 11px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -4228,8 +4237,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       for (var oi = acts.length + 1; oi <= 5; oi++) { var ov = shapeByName(doc, oi === 5 ? 'Oval 1' : 'Oval ' + (89 + oi)); if (ov) ov.parentNode.removeChild(ov); }
       files[sp] = s8(new XMLSerializer().serializeToString(doc));
       // charts
-      var TP = ev.trend.concat(ev.progPt ? [ev.progPt] : []);
-      chart3(files, 'ppt/charts/chart8.xml', TP.map(function (t) { return t[0]; }), [1, 2, 3].map(function (ix, si) { return { name: ['Ach', 'Realisasi', 'Target'][si], vals: TP.map(function (t) { return t[ix]; }) }; }), ev.progPt ? TP.length - 1 : null);
+      var TP = chartPts(ev), hp = TP.length && /^PROG/i.test(TP[TP.length - 1][0]);
+      chart3(files, 'ppt/charts/chart8.xml', TP.map(function (t) { return t[0]; }), [1, 2, 3].map(function (ix, si) { return { name: ['Ach', 'Realisasi', 'Target'][si], vals: TP.map(function (t) { return t[ix]; }) }; }), hp ? TP.length - 1 : null);
       setChart(files, 'ppt/charts/chart9.xml', PIE_NAS, ev.pieNas);
       setChart(files, 'ppt/charts/chart10.xml', PIE_B5, ev.pieB5);
       var out = fflate.zipSync(files, { level: 6 }), name = 'Performansi_KPI_FFG_HSI_' + ev.period.replace(/\W+/g, '_') + '_' + ev.year + '.pptx';
