@@ -519,7 +519,7 @@ body.dark .lg-theme{background:rgba(255,255,255,.08);border-color:rgba(255,255,2
 .pv-ed:hover{background:rgba(255,214,0,.22);box-shadow:0 0 0 1px rgba(230,160,0,.6)}
 .pv-ed:focus{background:rgba(255,255,255,.85);box-shadow:0 0 0 2px #2F80ED;color:inherit}
 body.dark .pv-bar{background:#14261c;color:#e8f1ea}
-.pp-pb{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;margin-top:12px;font-size:13px;font-weight:600}.pp-pb input{width:auto!important;margin:0}</style>
+.pp-pb{display:flex!important;flex-direction:row!important;align-items:center;gap:8px;margin-top:12px;font-size:13px;font-weight:600}.pp-pb input{width:auto!important;margin:0}.idle-warn{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9500;display:flex;gap:12px;align-items:center;background:#1F2421;color:#fff;padding:12px 16px;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:13.5px;font-weight:600}.idle-warn[hidden]{display:none}.idle-warn .btn{background:#fff;color:#1F2421}</style>
 </head>
 <body>
 <script>try{if(localStorage.getItem('rapsarip.theme')==='dark'){document.body.classList.add('dark');document.documentElement.classList.add('dark');}}catch(e){}</script>
@@ -1289,6 +1289,44 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
+<script id="idle-logout">
+/* Keluar otomatis setelah 15 menit tanpa aktivitas (berlaku juga lintas tab) */
+(function () {
+  var LIMIT = 15 * 60 * 1000, WARN = 60 * 1000, KEY = 'rapsarip.lastAct', last = 0, warnEl = null, lastWrite = 0;
+  function now() { return Date.now(); }
+  function authed() { return document.body && document.body.classList.contains('authed'); }
+  function busy() { return !!document.querySelector('.ug-box.busy:not([hidden])') || (function () { var p = document.getElementById('odProg'); return p && !p.hidden && !/Selesai/.test(p.textContent); })(); }
+  function getLast() { var v = +localStorage.getItem(KEY) || 0; return Math.max(v, last); }
+  function mark() { last = now(); if (last - lastWrite > 5000) { lastWrite = last; try { localStorage.setItem(KEY, String(last)); } catch (e) {} } hideWarn(); }
+  function hideWarn() { if (warnEl) warnEl.hidden = true; }
+  function showWarn(sec) {
+    if (!warnEl) { warnEl = document.createElement('div'); warnEl.className = 'idle-warn'; warnEl.innerHTML = '<span id="idleTxt"></span><button type="button" class="btn sm" id="idleStay">Tetap masuk</button>'; document.body.appendChild(warnEl);
+      warnEl.querySelector('#idleStay').addEventListener('click', function () { lastWrite = 0; mark(); }); }
+    warnEl.hidden = false; warnEl.querySelector('#idleTxt').textContent = 'Tidak ada aktivitas. Anda akan keluar otomatis dalam ' + sec + ' detik.';
+  }
+  function doLogout() {
+    hideWarn(); try { localStorage.removeItem(KEY); } catch (e) {}
+    if (typeof window.__logout === 'function') window.__logout();
+    var t = document.getElementById('toast'); if (t) { t.textContent = 'Anda keluar otomatis karena tidak ada aktivitas selama 15 menit.'; t.className = 'toast show'; clearTimeout(t._h); t._h = setTimeout(function () { t.className = 'toast'; }, 8000); }
+    var f = document.getElementById('lgErr') || document.querySelector('.lg-err'); if (f) f.textContent = 'Sesi berakhir karena tidak ada aktivitas selama 15 menit. Silakan masuk lagi.';
+  }
+  function tick() {
+    if (!authed()) { hideWarn(); return; }
+    if (busy()) { mark(); return; }
+    var idle = now() - getLast();
+    if (idle >= LIMIT) doLogout(); else if (idle >= LIMIT - WARN) showWarn(Math.ceil((LIMIT - idle) / 1000)); else hideWarn();
+  }
+  ['mousemove', 'mousedown', 'keydown', 'wheel', 'scroll', 'touchstart', 'pointerdown'].forEach(function (ev) { window.addEventListener(ev, function () { if (authed() && !(warnEl && !warnEl.hidden && ev === 'mousemove' && false)) mark(); }, { passive: true, capture: true }); });
+  window.addEventListener('storage', function (e) { if (e.key === KEY && !e.newValue && authed()) doLogout(); });
+  // saat halaman dibuka lagi setelah lama ditinggal: cek dulu sebelum menandai aktivitas
+  function start() {
+    var prev = +localStorage.getItem(KEY) || 0;
+    setTimeout(function () { if (authed() && prev && now() - prev >= LIMIT) doLogout(); else mark(); setInterval(tick, 1000); }, 800);
+    new MutationObserver(function () { if (authed() && !last) mark(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();
+</script>
 <script id="theme-toggle">
 /* Ganti tema terang / gelap */
 (function(){
@@ -1369,7 +1407,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
   var SB_URL='https://gfvoqdegegqinethotxr.supabase.co', SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdmdm9xZGVnZWdxaW5ldGhvdHhyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc5MTUwMjcsImV4cCI6MjExMzQ5MTAyN30.mgWbIimA1Kp696nwMIJYUUhHzsjNHpwRY5fiodEZWcM', BUCKET='rapsarip-data';
   if(SB_URL.indexOf('__')===0)return; // belum dikonfigurasi: pakai login lama
   var SES='rapsarip.sb', META='rapsarip.syncMeta', IDBNAME='dashOperation';
-  var LS_SKIP={'rapsarip.sb':1,'rapsarip.syncMeta':1,'rapsarip.theme':1};
+  var LS_SKIP={'rapsarip.sb':1,'rapsarip.syncMeta':1,'rapsarip.theme':1,'rapsarip.lastAct':1};
   var hydrating=false, pending={}, timer=null, statusEl=null;
   function $(i){return document.getElementById(i);}
   function ses(){try{return JSON.parse(localStorage.getItem(SES)||'null');}catch(e){return null;}}
