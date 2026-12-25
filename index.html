@@ -4540,6 +4540,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function toast(m, e) { var t = $('toast'); if (!t) return; t.textContent = m; t.className = 'toast show' + (e ? ' err' : ''); clearTimeout(t._h); t._h = setTimeout(function () { t.className = 'toast'; }, 4500); }
   function periodFrom(name) { var m = /(?:^|[^A-Za-z0-9])(W\d|FM)\s*[-_ ]?\s*(Jan|Feb|Mar|Apr|Mei|May|Jun|Jul|Agu|Agt|Aug|Sep|Okt|Oct|Nov|Des|Dec)/i.exec(String(name || '')); return m ? m[1].toUpperCase() + ' ' + m[2].charAt(0).toUpperCase() + m[2].slice(1, 3).toLowerCase() : ''; }
   function achOf(o) { return o && o.real != null && o.tgt ? r2(o.real / o.tgt * 100) : (o ? o.ach : null); }
+  function wOf(p) { return p && p.wn != null && p.wn !== '' && !isNaN(+p.wn) ? +p.wn : wAch(p ? p.v : {}); }
   function wAch(v) { var t = 0, ok = true; K.forEach(function (x) { var a = achOf(v[x.k]); if (a == null) ok = false; else t += a * x.w / 100; }); return ok ? r2(t) : null; }
 
   /* ---------- ambil angka dari data Prabag ---------- */
@@ -4565,7 +4566,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var U = String(lab).toUpperCase();
     ev.hist = S.hist.filter(function (h) { return String(h.l).toUpperCase() !== U; });
     ev.prev = ev.hist.length ? ev.hist[ev.hist.length - 1] : null;
-    ev.prevW = ev.prev ? wAch(ev.prev.v) : null;
+    ev.prevW = ev.prev ? wOf(ev.prev) : null;
     ev.areas = []; K.forEach(function (x) { Object.keys(cur.a[x.k] || {}).forEach(function (a) { if (ev.areas.indexOf(a) < 0) ev.areas.push(a); }); }); ev.areas.sort();
     var hid = {}; S.hide.forEach(function (l) { hid[String(l).toUpperCase()] = 1; });
     ev.pts = ev.hist.concat([{ l: lab, v: cur.v, cur: true }]).filter(function (h) { return !hid[String(h.l).toUpperCase()]; });
@@ -4603,7 +4604,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var miss = K.filter(function (x) { return !ev.cur.v[x.k]; }).map(function (x) { return x.n; });
     var h = '<div class="card kp-ctl"><div class="kp-row"><label>Periode<input id="kpPer" value="' + esc(ev.lab) + '" style="width:110px"></label><label>Cut-off<input id="kpCut" value="' + esc(S.cut || '') + '" placeholder="17 Des 2026" style="width:130px"></label>' +
       K.map(function (x) { var v = ev.cur.v[x.k]; return '<label>Target ' + x.n + '<input data-kt="' + x.k + '" value="' + (S.tgt[x.k] != null ? S.tgt[x.k] : '') + '" placeholder="' + (v && v.tgt != null ? f1(v.tgt) : '') + '" style="width:70px"></label>'; }).join('') + '</div>' +
-      '<div class="kp-row"><button class="btn" id="kpPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="kpSave" type="button">&#128190; Simpan ' + esc(ev.lab) + ' ke riwayat</button><label class="btn ghost" style="cursor:pointer">&#128229; Tambah riwayat dari file Prabag lama<input type="file" id="kpImp" accept=".xlsx,.xlsm" multiple hidden data-nogate="1"></label><span class="muted">Sumber: ' + esc(ev.file) + ' · Ach Nasional = FFG×20% + TTI×25% + TTR×15% + PS PI×20% + UND×20%</span></div>' +
+      '<div class="kp-row"><button class="btn" id="kpPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="kpSave" type="button">&#128190; Simpan ' + esc(ev.lab) + ' ke riwayat</button><label class="btn ghost" style="cursor:pointer">&#128229; Tambah riwayat dari file Prabag lama<input type="file" id="kpImp" accept=".xlsx,.xlsm" multiple hidden data-nogate="1"></label><label class="btn ghost" style="cursor:pointer">&#128229; Impor tabel riwayat (Excel/CSV)<input type="file" id="kpImpT" accept=".xlsx,.xls,.csv,.txt" hidden data-nogate="1"></label><span class="muted">Sumber: ' + esc(ev.file) + ' · Ach Nasional = FFG×20% + TTI×25% + TTR×15% + PS PI×20% + UND×20%</span></div>' +
       (miss.length ? '<div class="kp-warn">Kolom ' + esc(miss.join(', ')) + ' tidak ada di file Prabag ini, jadi Ach Nasional belum bisa dihitung.</div>' : '') + '</div>';
     h += slideHtml(ev);
     h += histHtml(ev);
@@ -4619,7 +4620,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       h += '<div class="kp-col"><div class="kp-card"><div class="kp-ch"><b>' + x.n + ' (T : ' + f1(v.tgt) + '%)</b><span class="kp-ic ' + (ok ? 'ok' : 'nok') + '">' + (ok ? '&#10003;' : '&#10005;') + '</span></div><div class="kp-real">' + f2(v.real) + '% <small>(Ach ' + f2(a) + '%)</small></div>' +
         (d ? '<div class="kp-d ' + (d.da >= 0 ? 'up' : 'dn') + '">' + esc(d.line) + '</div><div class="kp-from">' + esc(d.from) + '</div>' : '<div class="kp-from">Belum ada periode pembanding di riwayat.</div>') + '</div>' +
         '<div class="kp-mini"><div class="kp-ct">' + x.n + '</div><div class="kp-mb"><canvas id="kpc' + i + '"></canvas></div></div>' +
-        '<table class="kp-t"><thead><tr><th rowspan="2">REG</th><th colspan="4">' + x.n + '</th></tr><tr><th>Target</th><th>Real</th><th>Ach</th><th>&Delta; Ach</th></tr></thead><tbody>' +
+        '<table class="kp-t"><thead><tr><th rowspan="2">REG</th><th colspan="4">' + x.n + '</th></tr><tr><th>Target</th><th>Real</th><th>Ach</th><th>Growth</th></tr></thead><tbody>' +
         areaRows(ev, x).map(function (r) { return '<tr' + (r[0] === 'NAS' ? ' class="nas"' : '') + '><td>' + esc(r[0]) + '</td><td>' + f1(r[1]) + '</td><td>' + f2(r[2]) + '</td><td><b>' + f2(r[3]) + '</b></td><td class="' + (r[4] == null ? '' : r[4] >= 0 ? 'up' : 'dn') + '">' + (r[4] == null ? '-' : arrow(r[4]) + ' ' + Math.abs(r[4]).toFixed(2)) + '</td></tr>'; }).join('') + '</tbody></table>' +
         '<div class="kp-ih">INSIGHT</div><textarea class="kp-ins" data-ki="' + x.k + '" rows="5">' + esc(insOf(ev, x)) + '</textarea>' + (S.ins[x.k] != null ? '<button class="btn ghost kp-rs" data-kr="' + x.k + '" type="button">Kembalikan teks otomatis</button>' : '') + '</div>';
     });
@@ -4630,11 +4631,11 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var chips = ev.all.map(function (p) { var on = !hid[String(p.l).toUpperCase()]; return '<label class="kp-chip' + (on ? ' on' : '') + '"><input type="checkbox" data-kh="' + esc(p.l) + '"' + (on ? ' checked' : '') + '>' + esc(p.l) + '</label>'; }).join('');
     var th = '<tr><th rowspan="2">Periode</th>' + K.map(function (x) { return '<th colspan="3">' + x.n + '</th>'; }).join('') + '<th rowspan="2">Ach Nasional</th><th rowspan="2"></th></tr><tr>' + K.map(function () { return '<th>Real</th><th>Target</th><th>Ach</th>'; }).join('') + '</tr>';
     var inp = function (i, k, f, v) { return '<td><input class="kp-in" data-hr="' + i + '" data-hk="' + k + '" data-hf="' + f + '" value="' + (v == null ? '' : v) + '"></td>'; };
-    var rows = S.hist.map(function (r, i) { return '<tr><td><input class="kp-in" style="width:70px" data-hr="' + i + '" data-hf="l" value="' + esc(r.l) + '"></td>' + K.map(function (x) { var v = r.v[x.k] || {}; return inp(i, x.k, 'real', v.real) + inp(i, x.k, 'tgt', v.tgt) + '<td><b>' + f2(achOf(v)) + '</b></td>'; }).join('') + '<td><b>' + f2(wAch(r.v)) + '</b></td><td class="kp-act"><button class="x" data-hm="' + i + '" data-d="-1" title="Naik">&#9650;</button><button class="x" data-hm="' + i + '" data-d="1" title="Turun">&#9660;</button><button class="x" data-hdel="' + i + '" title="Hapus">&#10005;</button></td></tr>'; }).join('');
+    var rows = S.hist.map(function (r, i) { return '<tr><td><input class="kp-in" style="width:70px" data-hr="' + i + '" data-hf="l" value="' + esc(r.l) + '"></td>' + K.map(function (x) { var v = r.v[x.k] || {}; return inp(i, x.k, 'real', v.real) + inp(i, x.k, 'tgt', v.tgt) + '<td><b>' + f2(achOf(v)) + '</b></td>'; }).join('') + '<td><input class="kp-in" style="width:64px;font-weight:700" data-hr="' + i + '" data-hf="wn" placeholder="' + f2(wAch(r.v)) + '" value="' + (r.wn == null ? '' : r.wn) + '" title="Kosongkan = hitung otomatis dari bobot"></td><td class="kp-act"><button class="x" data-hm="' + i + '" data-d="-1" title="Naik">&#9650;</button><button class="x" data-hm="' + i + '" data-d="1" title="Turun">&#9660;</button><button class="x" data-hdel="' + i + '" title="Hapus">&#10005;</button></td></tr>'; }).join('');
     var cur = '<tr class="muted"><td>' + esc(ev.lab) + '</td>' + K.map(function (x) { var v = ev.cur.v[x.k] || {}; return '<td>' + f2(v.real) + '</td><td>' + f1(v.tgt) + '</td><td><b>' + f2(achOf(v)) + '</b></td>'; }).join('') + '<td><b>' + f2(ev.w) + '</b></td><td>auto</td></tr>';
     return '<div class="card"><h2>Periode di grafik</h2><div class="kp-chips">' + chips + '</div><div class="kp-row" style="margin-top:6px"><button class="btn ghost" id="kpAll" type="button">Pilih semua</button><button class="btn ghost" id="kpNone" type="button">Kosongkan</button><span class="muted">Berlaku untuk grafik Ach Nasional dan 5 grafik KPI, di web dan PPT.</span></div></div>' +
-      '<details class="card" id="kpHist"' + (S.hOpen ? ' open' : '') + '><summary><b>Isi / ubah data grafik (riwayat)</b> <span class="muted">Periode, Real, Target per KPI. Ach = Real ÷ Target × 100, Ach Nasional dihitung otomatis.</span></summary><div class="scroll"><table class="tbl sm kp-ht"><thead>' + th + '</thead><tbody>' + rows + cur + '</tbody></table></div>' +
-      '<div class="kp-row" style="margin-top:8px"><button class="btn ghost" id="kpAdd" type="button">+ Tambah periode</button><span class="muted">Baris abu-abu = periode berjalan dari Prabag. Baris terakhir di riwayat dipakai sebagai pembanding (&Delta;). Ach per area untuk &Delta; Ach tabel area ikut tersimpan saat tombol Simpan / Tambah dari file Prabag dipakai.</span></div></details>';
+      '<details class="card" id="kpHist"' + (S.hOpen ? ' open' : '') + '><summary><b>Isi / ubah data grafik (riwayat)</b> <span class="muted">Periode, Real, Target per KPI. Ach = Real ÷ Target × 100. Ach Nasional otomatis dari bobot, bisa diisi manual (kosongkan = otomatis).</span></summary><div class="scroll"><table class="tbl sm kp-ht"><thead>' + th + '</thead><tbody>' + rows + cur + '</tbody></table></div>' +
+      '<div class="kp-row" style="margin-top:8px"><button class="btn ghost" id="kpAdd" type="button">+ Tambah periode</button><span class="muted">Baris abu-abu = periode berjalan dari Prabag. Baris terakhir di riwayat dipakai sebagai pembanding (&Delta;). Ach per area untuk kolom Growth tabel area ikut tersimpan saat tombol Simpan / Tambah dari file Prabag dipakai.</span></div></details>';
   }
   function bind(ev) {
     var on = function (id, f) { var e = $(id); if (e) e.onclick = f; };
@@ -4646,12 +4647,13 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     on('kpPpt', function () { buildPPT(); });
     on('kpSave', function () { upsert(snap(ev.lab, ev.cur)); save(); render(); toast(ev.lab + ' disimpan ke riwayat'); });
     $('kpImp').onchange = function () { importFiles(this.files); this.value = ''; };
+    $('kpImpT').onchange = function () { importTable(this.files[0]); this.value = ''; };
     on('kpAll', function () { S.hide = []; save(); render(); });
     on('kpNone', function () { S.hide = ev.all.map(function (p) { return p.l; }); save(); render(); });
     document.querySelectorAll('[data-kh]').forEach(function (e) { e.onchange = function () { var k = e.dataset.kh.toUpperCase(); S.hide = S.hide.filter(function (l) { return String(l).toUpperCase() !== k; }); if (!e.checked) S.hide.push(e.dataset.kh); save(); render(); }; });
     var hd = $('kpHist'); hd.ontoggle = function () { S.hOpen = hd.open; save(); };
     hd.onchange = function (e) { var t = e.target, i = t.dataset.hr; if (i == null) return; var r = S.hist[+i];
-      if (t.dataset.hf === 'l') r.l = t.value.trim() || 'Periode'; else { var o = r.v[t.dataset.hk] || (r.v[t.dataset.hk] = {}); o[t.dataset.hf] = num(t.value); o.ach = achOf(o); }
+      if (t.dataset.hf === 'l') r.l = t.value.trim() || 'Periode'; else if (t.dataset.hf === 'wn') r.wn = num(t.value); else { var o = r.v[t.dataset.hk] || (r.v[t.dataset.hk] = {}); o[t.dataset.hf] = num(t.value); o.ach = achOf(o); }
       save(); render(); };
     hd.onclick = function (e) { var t = e.target;
       if (t.dataset.hdel != null) { S.hist.splice(+t.dataset.hdel, 1); save(); render(); }
@@ -4670,6 +4672,26 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     }
     save(); render(); toast(n + ' periode ditambahkan ke riwayat' + (bad.length ? '. Gagal: ' + bad.join('; ') : ''), !!bad.length);
   }
+  // tabel riwayat: kolom Periode + kolom Ach per KPI (FFG, TTR FFG, TTIC/TTI, PS TO PI, UNDERSPEC); opsional kolom "Real <KPI>" dan "Target <KPI>"
+  async function importTable(file) {
+    if (!file) return;
+    try {
+      var wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' }), aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+      var hi = aoa.findIndex(function (r) { return r.some(function (c) { return /^PERIODE$|^BULAN$/i.test(String(c).trim()); }); }); if (hi < 0) throw new Error('Kolom Periode tidak ditemukan');
+      var H = aoa[hi].map(function (c) { return String(c).trim().toUpperCase().replace(/\s+/g, ' '); }), ip = H.findIndex(function (h) { return /^PERIODE$|^BULAN$/.test(h); });
+      var key = function (h) { h = h.replace(/^(ACH|REAL|TARGET)\s+/, ''); return /^FFG$/.test(h) ? 'ffg' : /^TTR/.test(h) ? 'ttr' : /^TTI/.test(h) ? 'tti' : /PS ?TO ?PI|^PS ?PI$/.test(h) ? 'pspi' : /^UND/.test(h) ? 'unspec' : null; };
+      var col = {}, iw = H.findIndex(function (h) { return /^ACH\.? ?NAS/.test(h); }), ar = []; H.forEach(function (h, j) { var m = h.match(/^(.*?)\s+(AREA\s*\d+)$/); if (m && key(m[1])) { ar.push({ k: key(m[1]), a: m[2].replace(/\s+/, ' '), j: j }); return; } if (j === iw) return; var k = key(h); if (!k) return; var t = /^REAL/.test(h) ? 'real' : /^TARGET/.test(h) ? 'tgt' : 'ach'; (col[k] = col[k] || {})[t] = j; });
+      if (!Object.keys(col).length) throw new Error('Kolom KPI (FFG, TTR FFG, TTIC, PS TO PI, UNDERSPEC) tidak ditemukan');
+      var cur = EV ? EV.cur.v : {}, n = 0;
+      aoa.slice(hi + 1).forEach(function (r) { var l = String(r[ip] == null ? '' : r[ip]).trim(); if (!l) return; var v = {};
+        Object.keys(col).forEach(function (k) { var c = col[k], tg = c.tgt != null ? num(r[c.tgt]) : null; if (tg == null) tg = S.tgt[k] != null ? S.tgt[k] : (cur[k] ? cur[k].tgt : null); var re = c.real != null ? num(r[c.real]) : null, ac = c.ach != null ? num(r[c.ach]) : null;
+          if (re == null && ac != null && tg) re = r2(ac * tg / 100); if (re == null && ac == null) return; v[k] = { real: re, tgt: tg, ach: ac != null ? ac : (re != null && tg ? r2(re / tg * 100) : null) }; });
+        var U = l.toUpperCase(), ex = S.hist.find(function (h) { return String(h.l).toUpperCase() === U; });
+        var A = {}; ar.forEach(function (c) { var x = num(r[c.j]); if (x != null) (A[c.k] = A[c.k] || {})[c.a] = x; }); var wn = iw >= 0 ? num(r[iw]) : null;
+        if (ex) { Object.assign(ex.v, v); Object.keys(A).forEach(function (k) { ex.a = ex.a || {}; ex.a[k] = Object.assign(ex.a[k] || {}, A[k]); }); if (wn != null) ex.wn = wn; } else S.hist.push({ l: l, v: v, a: A, wn: wn }); n++; });
+      save(); render(); toast(n + ' periode diimpor ke riwayat');
+    } catch (e) { toast('Gagal impor: ' + e.message, true); }
+  }
   function draw(ev) {
     Object.keys(charts).forEach(function (k) { charts[k].destroy(); }); charts = {};
     if (!window.Chart) return;
@@ -4679,7 +4701,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var mk = function (el, vals, fs, big) { return new Chart(el, { type: 'line', data: { labels: lbl, datasets: [{ data: vals, borderColor: '#6B1A27', backgroundColor: '#6B1A27', borderWidth: big ? 3 : 2, pointRadius: big ? 5 : 3, tension: 0.2 }] }, plugins: [vl],
       options: { _fs: fs, responsive: true, maintainAspectRatio: false, layout: { padding: { top: 18, left: 10, right: 10 } }, plugins: { legend: { display: false }, tooltip: { callbacks: { label: function (c) { return f2(c.parsed.y); } } } },
         scales: { x: { grid: { display: false }, ticks: { font: { size: big ? 11 : 8, weight: '600' } } }, y: { display: false, grace: '15%' } } } }); };
-    var c = $('kpcN'); if (c) charts.n = mk(c, ev.pts.map(function (p) { return wAch(p.v); }), 11, true);
+    var c = $('kpcN'); if (c) charts.n = mk(c, ev.pts.map(function (p) { return p.cur ? ev.w : wOf(p); }), 11, true);
     K.forEach(function (x, i) { var e = $('kpc' + i); if (e) charts[x.k] = mk(e, ev.pts.map(function (p) { return achOf(p.v[x.k]); }), 8); });
   }
 
@@ -4701,7 +4723,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       s.addShape(P.ShapeType.roundRect, { x: 3.6, y: 0.85, w: 9.38, h: 1.55, fill: { color: 'FFFFFF' }, line: { color: 'D9D9D9', width: 1 }, rectRadius: 0.06 });
       s.addText('Ach Nasional', { x: 3.75, y: 0.88, w: 3, h: 0.3, fontFace: F, fontSize: 12, bold: true, color: '404040' });
       var line = function (x, y, w, h, vals, big) { s.addChart(P.ChartType.line, [{ name: 'Ach', labels: lbl, values: vals.map(function (v) { return v == null ? null : r2(v); }) }], { x: x, y: y, w: w, h: h, chartColors: ['6B1A27'], lineSize: big ? 3 : 2, lineDataSymbol: 'circle', lineDataSymbolSize: big ? 8 : 5, showValue: true, dataLabelPosition: 't', dataLabelFormatCode: '0.00', dataLabelFontSize: big ? 10 : 6.5, dataLabelFontBold: true, dataLabelColor: '2B1A1E', catAxisLabelFontSize: big ? 9 : 5.5, catAxisLabelFontBold: true, catAxisLabelColor: '404040', valAxisHidden: true, valGridLine: { style: 'none' }, catGridLine: { style: 'none' }, catAxisLineShow: true, showLegend: false, valAxisMinVal: Math.floor(Math.min.apply(null, vals.filter(function (v) { return v != null; }).concat([100])) - 6), valAxisMaxVal: Math.ceil(Math.max.apply(null, vals.filter(function (v) { return v != null; }).concat([0])) + 4) }); };
-      line(3.75, 1.12, 9.1, 1.25, ev.pts.map(function (p) { return wAch(p.v); }), true);
+      line(3.75, 1.12, 9.1, 1.25, ev.pts.map(function (p) { return p.cur ? ev.w : wOf(p); }), true);
       var cw = 2.406, gap = 0.15;
       K.forEach(function (x, i) {
         var X = 0.35 + i * (cw + gap), v = ev.cur.v[x.k] || {}, a = achOf(v), ok = a != null && a >= 100, d = deltaTxt(ev, x);
@@ -4715,7 +4737,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
         s.addText(x.n, { x: X, y: 3.58, w: cw, h: 0.22, fontFace: F, fontSize: 9, bold: true, color: '262626', align: 'center' });
         line(X + 0.03, 3.78, cw - 0.06, 0.82, ev.pts.map(function (p) { return achOf(p.v[x.k]); }), false);
         var hd = { bold: true, color: 'FFFFFF', fill: { color: RED }, align: 'center' }, hd2 = { bold: true, color: 'FFFFFF', fill: { color: DK }, align: 'center' };
-        var T = [[{ text: 'REG', options: Object.assign({ rowspan: 2, valign: 'middle' }, hd) }, { text: x.n, options: Object.assign({ colspan: 4 }, hd) }], ['Target', 'Real', 'Ach', '\u0394 Ach'].map(function (t) { return { text: t, options: hd2 }; })];
+        var T = [[{ text: 'REG', options: Object.assign({ rowspan: 2, valign: 'middle' }, hd) }, { text: x.n, options: Object.assign({ colspan: 4 }, hd) }], ['Target', 'Real', 'Ach', 'Growth'].map(function (t) { return { text: t, options: hd2 }; })];
         areaRows(ev, x).forEach(function (r) { var nas = r[0] === 'NAS', base = nas ? { bold: true, color: 'FFFFFF', fill: { color: RED } } : { color: '262626' };
           T.push([{ text: r[0], options: Object.assign({ bold: true, align: 'left' }, base) }, { text: f1(r[1]), options: Object.assign({ align: 'center' }, base) }, { text: f2(r[2]), options: Object.assign({ align: 'center' }, base) }, { text: f2(r[3]), options: Object.assign({ align: 'center', bold: true }, base, nas ? {} : { color: r[3] != null && r[1] != null && r[3] >= 100 ? '2E7D32' : 'C00000' }) },
             { text: r[4] == null ? '-' : arrow(r[4]) + ' ' + Math.abs(r[4]).toFixed(2), options: Object.assign({ align: 'center', bold: true }, base, nas ? {} : { color: r[4] == null ? '262626' : r[4] >= 0 ? '2E7D32' : 'C00000' }) }]); });
