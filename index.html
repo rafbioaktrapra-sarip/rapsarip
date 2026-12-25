@@ -4243,8 +4243,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       var nk = function (v) { var x = String(v == null ? '' : v).trim(); return x !== '' && /^[\d.eE+-]+$/.test(x) && !isNaN(+x) ? String(+(+x).toPrecision(12)) : x.toUpperCase(); };
       var seen = {}, ded = []; all.forEach(function (r) { var k = r.map(nk).join('\u0001'); if (!seen[k]) { seen[k] = 1; ded.push(r); } });
       var v = { header: hdr, rows: ded, meta: { files: names, dup: all.length - ded.length, at: new Date().toLocaleString('id-ID') } };
+      var drop = keepMapped(key, v);
       DATA[key] = v; await put('det_' + key, v);
-      var msg = names.length + ' file ' + KINDS[key].title + (names.length > 1 ? ' digabung menjadi 1' : '') + ': ' + fN(ded.length) + ' baris' + (v.meta.dup ? ' (' + fN(v.meta.dup) + ' baris dobel dibuang)' : '') + '.';
+      var msg = names.length + ' file ' + KINDS[key].title + (names.length > 1 ? ' digabung menjadi 1' : '') + ': ' + fN(v.rows.length) + ' baris' + (v.meta.dup ? ' (' + fN(v.meta.dup) + ' baris dobel dibuang)' : '') + (drop ? ' · ' + fN(drop) + ' baris status di luar mapping dibuang' : '') + '.';
       say(msg); toast(msg); render(key); fire();
     } catch (e) { say('Gagal: ' + e.message); toast(e.message, true); }
   }
@@ -4281,7 +4282,10 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     $('gdT-' + key).innerHTML = '<table class="tbl sm"><thead><tr>' + d.header.slice(0, n).map(function (x) { return '<th>' + esc(x) + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.slice(0, 300).map(function (r) { return '<tr>' + r.slice(0, n).map(function (v) { return '<td style="text-align:left">' + esc(v) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>';
   }
   window.__gen = { upload: upload, get: function (k) { return DATA[k]; }, KINDS: KINDS };
-  function init() { Object.keys(KINDS).forEach(function (k) { render(k); get('det_' + k).then(function (v) { if (v && v.rows) { DATA[k] = v; render(k); fire(); } }); }); }
+  function init() { Object.keys(KINDS).forEach(function (k) { render(k); get('det_' + k).then(function (v) { if (v && v.rows) { if (keepMapped(k, v)) put('det_' + k, v); DATA[k] = v; render(k); fire(); } }); }); }
+  // PS to PI: simpan hanya baris dengan KELOMPOK_STATUS yang ada di mapping
+  var PSPI_KS = { PS: 1, PI: 1, ACT_COM: 1, FO_WFM: 1, FO_UIM: 1, FO_ASAP: 1, FO_OSM: 1 };
+  function keepMapped(key, v) { if (key !== 'pspi' || !v || !v.rows) return 0; var i = v.header.map(function (h) { return String(h).toUpperCase().trim(); }).indexOf('KELOMPOK_STATUS'); if (i < 0) return 0; var n = v.rows.length; v.rows = v.rows.filter(function (r) { return PSPI_KS[String(r[i] == null ? '' : r[i]).toUpperCase().trim()]; }); return n - v.rows.length; }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
@@ -4411,7 +4415,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if (s.k === 'g0' || s.k === 'g1') { var k = s.k === 'g0' ? 'sol0' : 'sol1'; return { header: ['IS GAMAS', 'ACTUAL SOLUTION', 'SEGMEN', 'SOLUSI', 'PENYEBAB'], rows: D.mapData(k), src: mm[k] ? mm[k].src : 'Mapping bawaan' }; }
     if (s.k === 'sa') { var f = D.getFile && D.getFile(); return { msg: f ? 'Detail Open "' + f.name + '" (' + fN(f.rows) + ' baris) hanya dihitung menjadi ringkasan di menu Service Availability. Baris detailnya tidak disimpan karena ukurannya sangat besar.' : 'Belum ada Detail Open yang diupload di sesi ini.' }; }
     if (s.k === 'ffg') { var st = window.__ffg && window.__ffg.get(); return st && st.rows.length ? { header: st.header, rows: st.rows, src: (st.meta && st.meta.files || []).join(', ') } : null; }
-    if (s.gen) { var g = window.__gen && window.__gen.get(s.gen); return g ? { header: g.header, rows: g.rows, src: g.meta && g.meta.files.join(', ') } : null; }
+    if (s.gen) { var g = window.__gen && window.__gen.get(s.gen); return g ? { header: g.header, rows: g.rows, src: g.meta && g.meta.files.map(function (f) { return f && f.name || f; }).join(', ') } : null; }
     if (s.k === 'prabag') { var p = window.__prabag && window.__prabag.get(); return p ? generic(p, p.file) : null; }
     if (s.flag) { var fl = window.__flag && window.__flag.get(); return fl && fl.map ? { header: ['STO', fl.col || 'STO TYPE'], rows: Object.keys(fl.map).map(function (k) { return [k, fl.map[k]]; }), src: fl.file } : fl ? generic(fl, fl.file) : null; }
     return null;
