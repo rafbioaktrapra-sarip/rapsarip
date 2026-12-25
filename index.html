@@ -4547,16 +4547,25 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     c.sort(function (a, b) { var x = pref.indexOf(a.h), y = pref.indexOf(b.h); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); }); return c; }
   function hourOf(v) { if (v == null || v === '') return null; if (typeof v === 'number') return Math.floor((v % 1) * 24 + 1e-6); var m = /(\d{1,2}):\d{2}/.exec(String(v)); return m ? +m[1] : null; }
   function pbTarget() { try { var P = window.__prabag && window.__prabag.get(); if (!P || !P.rows || !P.groups.ttr) return null; var t = P.rows.filter(function (r) { return r.level === 'total'; })[0], v = t && t.vals.ttr; return v && v.Real != null && v.Ach ? r2(v.Real / v.Ach * 100) : null; } catch (e) { return null; } }
+  function pbTtr() { try { var P = window.__prabag && window.__prabag.get(); if (!P || !P.rows || !P.groups.ttr) return null; var t = P.rows.filter(function (r) { return r.level === 'total'; })[0]; return t ? t.vals.ttr : null; } catch (e) { return null; } }
+  // cari kolom TTR + batas jam yang hasilnya sama dengan Not Comply di Prabag
+  function autoPick(g, TC) {
+    var pb = pbTtr(), nc0 = pb && num(pb['Not Comply']); if (nc0 == null) return null;
+    var best = null; TC.forEach(function (c) { [20, 24, 12, 8, 6, 3, 36, 48, 72].forEach(function (th) {
+      var nc = 0; g.rows.forEach(function (r) { var t = num(r[c.i]); if (t == null || t > th) nc++; }); var d = Math.abs(nc - nc0);
+      if (!best || d < best.d) best = { c: c.h, thr: th, d: d, nc: nc }; }); });
+    return best && best.d === 0 ? best : null;
+  }
   function compute() {
     var g = window.__gen && window.__gen.get('ttr'); if (!g || !g.rows || !g.rows.length) return null;
     var H = g.header.map(function (h) { return String(h).trim().toUpperCase(); }), C = cols(H), TC = ttrCols(H);
     if (!TC.length) return { err: 'Kolom TTR (mis. ttr_open_tclose / ttr_first_assign_freeze) tidak ditemukan di Detail TTR FFG.' };
-    var tcol = TC.filter(function (c) { return c.h === S.col; })[0] || TC[0], thr = S.thr != null ? S.thr : 20, A = window.__actsol, FL = window.__flag && window.__flag.get() ? window.__flag : null;
+    var AP = S.col ? null : autoPick(g, TC), tcol = TC.filter(function (c) { return c.h === (S.col || (AP && AP.c)); })[0] || TC[0], thr = S.thr != null ? S.thr : AP ? AP.thr : 20, A = window.__actsol, FL = window.__flag && window.__flag.get() ? window.__flag : null;
     var file = g.meta && g.meta.files ? g.meta.files.map(function (f) { return f && f.name || f; }).join(', ') : '';
-    var ev = { file: file, tcols: TC, tcol: tcol.h, thr: thr, n: 0, c: 0, nc: 0, area: {}, reg: {}, br: {}, cat: {}, jenis: {}, work: 0, lok: FL ? {} : null, ncRows: [], noMap: 0, hasMap: !!(A && A.get()) };
+    var pbv = pbTtr(), ev = { auto: AP, pbNc: pbv && num(pbv['Not Comply']), pbN: pbv && num(pbv['Jml GGN']), file: file, tcols: TC, tcol: tcol.h, thr: thr, n: 0, c: 0, nc: 0, area: {}, reg: {}, br: {}, cat: {}, jenis: {}, work: 0, lok: FL ? {} : null, ncRows: [], noMap: 0, hasMap: !!(A && A.get()) };
     var nb = function () { return { n: 0, c: 0, nc: 0, b: [0, 0, 0, 0, 0] }; };
     g.rows.forEach(function (r) {
-      var t = num(r[tcol.i]); if (t == null) return;
+      var t = num(r[tcol.i]); if (t == null) t = 1e9; // TTR kosong (tiket belum close) = NOT COMPLY
       var ar = C.area >= 0 ? areaName(r[C.area]) : '', rg = C.reg >= 0 ? String(r[C.reg] || '').trim().toUpperCase() : '', b = C.br >= 0 ? String(r[C.br] || '').trim().toUpperCase() : '';
       var ok = t <= thr, k = t > thr ? 4 : t < 5 ? 0 : t < 10 ? 1 : t < 15 ? 2 : 3;
       ev.n++; ok ? ev.c++ : ev.nc++;
@@ -4633,11 +4642,11 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if (ev.err) { box.innerHTML = '<div class="card"><h2>Slide Performansi KPI TTR FFG HSI</h2><p class="muted">' + esc(ev.err) + '</p></div>'; return; }
     var h = '<div class="card kp-ctl"><h2>Slide Performansi KPI TTR FFG HSI</h2><div class="kp-row"><label>Periode<input id="ttPer" value="' + esc(ev.period) + '" style="width:110px"></label>' +
       '<label>Target %<input id="ttTgt" value="' + (S.tgt != null ? S.tgt : '') + '" placeholder="' + f1(ev.tgt) + '" style="width:70px"></label>' +
-      '<label>Kolom TTR<select id="ttCol">' + ev.tcols.map(function (c) { return '<option' + (c.h === ev.tcol ? ' selected' : '') + '>' + esc(c.h) + '</option>'; }).join('') + '</select></label>' +
-      '<label>Batas comply (jam)<input id="ttThr" value="' + ev.thr + '" style="width:60px"></label>' +
+      '<label>Kolom TTR<select id="ttCol"><option value=""' + (S.col ? '' : ' selected') + '>Otomatis (cocokkan Prabag)</option>' + ev.tcols.map(function (c) { return '<option' + (S.col && c.h === ev.tcol ? ' selected' : '') + '>' + esc(c.h) + '</option>'; }).join('') + '</select></label>' +
+      '<label>Batas comply (jam)<input id="ttThr" value="' + (S.thr != null ? S.thr : '') + '" placeholder="' + ev.thr + '" style="width:60px"></label>' +
       '<label class="kp-chip' + (S.prog === false ? '' : ' on') + '" style="align-self:center"><input type="checkbox" id="ttProg"' + (S.prog === false ? '' : ' checked') + '>Tampilkan PROG</label></div>' +
       '<div class="kp-row"><button class="btn" id="ttPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="ttSave" type="button">&#128190; Simpan ' + esc(ev.period) + ' ke riwayat</button>' +
-      '<span class="muted">Sumber: ' + esc(ev.file || 'Detail TTR FFG') + ' · ' + fN(ev.n) + ' tiket · NOT COMPLY = ' + esc(ev.tcol) + ' &gt; ' + ev.thr + ' jam · kendala dari Mapping Actsol' + (ev.hasMap ? '' : ' (<b>belum diupload</b>)') + (ev.noMap ? ' · ' + ev.noMap + ' tiket NOT COMPLY belum termapping (LAINNYA)' : '') + '</span></div></div>';
+      '<span class="muted">Sumber: ' + esc(ev.file || 'Detail TTR FFG') + ' · ' + fN(ev.n) + ' tiket · NOT COMPLY = ' + esc(ev.tcol) + ' &gt; ' + ev.thr + ' jam · kendala dari Mapping Actsol' + (ev.hasMap ? '' : ' (<b>belum diupload</b>)') + (ev.pbNc != null ? (ev.nc === ev.pbNc && ev.n === ev.pbN ? ' · <b style="color:#2E7D32">&#10003; sama dengan Prabag</b>' : ' · <b style="color:#C00000">beda dengan Prabag (Not Comply ' + ev.pbNc + ', Jml ' + ev.pbN + ')</b>') : '') + (ev.noMap ? ' · ' + ev.noMap + ' tiket NOT COMPLY belum termapping (LAINNYA)' : '') + '</span></div></div>';
     h += slideHtml(ev) + editHtml(ev);
     box.innerHTML = h; bind(ev); draw(ev);
   }
@@ -4679,8 +4688,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function bind(ev) {
     var on = function (id, f) { var e = $(id); if (e) e.onclick = f; };
     var ch = function (id, f) { var e = $(id); if (e) e.onchange = function () { f(e); save(); render(); }; };
-    ch('ttPer', function (e) { S.period = e.value.trim(); }); ch('ttTgt', function (e) { S.tgt = num(e.value); }); ch('ttCol', function (e) { S.col = e.value; });
-    ch('ttThr', function (e) { S.thr = num(e.value) || 20; }); ch('ttProg', function (e) { S.prog = e.checked; }); ch('ttIns', function (e) { S.ins = e.value; });
+    ch('ttPer', function (e) { S.period = e.value.trim(); }); ch('ttTgt', function (e) { S.tgt = num(e.value); }); ch('ttCol', function (e) { S.col = e.value || null; });
+    ch('ttThr', function (e) { S.thr = num(e.value); }); ch('ttProg', function (e) { S.prog = e.checked; }); ch('ttIns', function (e) { S.ins = e.value; });
     on('ttInsR', function () { S.ins = ''; save(); render(); }); on('ttPpt', buildPPT);
     on('ttSave', function () { var U = String(ev.period).toUpperCase(), i = S.trend.findIndex(function (t) { return String(t.l).toUpperCase() === U; }), row = { l: ev.period, real: ev.real, tgt: S.tgt != null ? S.tgt : null };
       if (i >= 0) S.trend[i] = row; else S.trend.push(row);
