@@ -661,9 +661,11 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     if (hi < 0) throw new Error('Kolom KELOMPOK_STATUS dan STO tidak ditemukan. Pastikan file adalah detail PS/PI.');
     var hd = aoa[hi].map(function (v) { return String(v).toUpperCase().trim(); }), c = function (n) { return hd.indexOf(n); };
     var I = { ks: c('KELOMPOK_STATUS'), kk: c('KELOMPOK_KENDALA'), sub: c('SUBERRORCODE_WOA'), sto: c('STO'), bima: c('STATUS_BIMA'), sr: c('STATUS_RESUME'), id: c('ORDER_ID'), area: c('AREA_TIF'), tps: c('TGL_PS') };
+    // Mapping KELOMPOK_STATUS (kolom AR): status lain tidak dihitung
+    var KS_MAP = { PS: 'PS', PI: 'SALDO', ACT_COM: 'SALDO', FO_WFM: 'FO', FO_UIM: 'FO', FO_ASAP: 'FO', FO_OSM: 'FO' };
     var map = window.__dash && window.__dash.mapData ? window.__dash.mapData('sto') : {}, out = [], maxPs = '';
     for (var j = hi + 1; j < aoa.length; j++) {
-      var r = aoa[j], ks = String(r[I.ks] || '').toUpperCase().trim(), g = ks === 'PS' ? 'PS' : (ks === 'PI' || ks === 'ACT_COM' || ks === 'PI_OK') ? 'SALDO' : /^FO/.test(ks) ? 'FO' : null;
+      var r = aoa[j], ks = String(r[I.ks] || '').toUpperCase().trim(), g = KS_MAP[ks] || null;
       if (!g) continue;
       var sto = String(r[I.sto] || '').toUpperCase().trim(), m = map[sto], kk = String(I.kk >= 0 ? r[I.kk] : '').toUpperCase();
       var tp = I.tps >= 0 ? String(r[I.tps] || '') : ''; if (/^\d{8}$/.test(tp) && tp > maxPs) maxPs = tp;
