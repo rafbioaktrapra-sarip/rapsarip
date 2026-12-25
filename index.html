@@ -3835,11 +3835,13 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   // tabel isi data grafik: Periode / Realisasi / Target, Ach = Realisasi ÷ Target × 100
   // rentang grafik (Dari–Sampai, berdasarkan label periode)
   function allPts(ev) { return ev.trend.concat(ev.progPt ? [ev.progPt] : []); }
-  function rangeIdx(ev) { var A = allPts(ev), L = A.map(function (t) { return String(t[0]).toUpperCase(); }), a = S.rgFrom ? L.indexOf(String(S.rgFrom).toUpperCase()) : 0, b = S.rgTo ? L.indexOf(String(S.rgTo).toUpperCase()) : A.length - 1;
-    if (a < 0) a = 0; if (b < 0) b = A.length - 1; if (a > b) { var x = a; a = b; b = x; } return [a, b]; }
-  function chartPts(ev) { var r = rangeIdx(ev); return allPts(ev).slice(r[0], r[1] + 1); }
-  function rangePicker(ev) { var A = allPts(ev), r = rangeIdx(ev), opt = function (sel) { return A.map(function (t, i) { return '<option value="' + i + '"' + (i === sel ? ' selected' : '') + '>' + esc(t[0]) + '</option>'; }).join(''); };
-    return '<div class="row" style="gap:8px;align-items:center;margin:-4px 0 6px;flex-wrap:wrap"><span class="muted">Rentang grafik:</span><label style="display:flex;flex-direction:row;align-items:center;gap:4px;margin:0;font-size:12.5px">Dari <select id="evRgA" style="width:auto;padding:4px 8px;margin:0">' + opt(r[0]) + '</select></label><label style="display:flex;flex-direction:row;align-items:center;gap:4px;margin:0;font-size:12.5px">Sampai <select id="evRgB" style="width:auto;padding:4px 8px;margin:0">' + opt(r[1]) + '</select></label><button class="btn ghost" type="button" id="evRgAll" style="padding:4px 10px">Semua</button><span class="muted">' + (r[1] - r[0] + 1) + ' dari ' + A.length + ' titik · berlaku juga di PPT</span></div>'; }
+  // pilihan periode grafik (multiple choice): S.rgHide = label periode yang disembunyikan
+  function hidSet() { var o = {}; (S.rgHide || []).forEach(function (l) { o[String(l).toUpperCase()] = 1; }); return o; }
+  function chartPts(ev) { var h = hidSet(); return allPts(ev).filter(function (t) { return !h[String(t[0]).toUpperCase()]; }); }
+  function rangePicker(ev) { var A = allPts(ev), h = hidSet(), n = A.filter(function (t) { return !h[String(t[0]).toUpperCase()]; }).length;
+    return '<div id="evRg" style="margin:-4px 0 8px"><div class="row" style="gap:6px;flex-wrap:wrap;align-items:center"><span class="muted" style="font-size:12.5px">Periode di grafik:</span>' +
+      A.map(function (t) { var on = !h[String(t[0]).toUpperCase()]; return '<label style="display:inline-flex;flex:none;width:auto;min-width:0;flex-direction:row;align-items:center;gap:4px;margin:0;font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid ' + (on ? '#548235' : '#D5D9D0') + ';background:' + (on ? '#E2F0D9' : 'transparent') + ';cursor:pointer"><input type="checkbox" data-rg="' + esc(t[0]) + '"' + (on ? ' checked' : '') + ' style="margin:0;width:auto">' + esc(t[0]) + '</label>'; }).join('') +
+      '</div><div class="row" style="gap:6px;margin-top:6px;align-items:center"><button class="btn ghost" type="button" id="evRgAll" style="padding:3px 10px">Pilih semua</button><button class="btn ghost" type="button" id="evRgNone" style="padding:3px 10px">Kosongkan</button><span class="muted" style="font-size:12px">' + n + ' dari ' + A.length + ' periode dipilih · berlaku juga di PPT</span></div></div>'; }
   function trendEditor(ev) {
     var tg0 = ev.target != null ? ev.target : 99.4, cell = function (i, f, v) { return '<td><input class="ev-in" data-tr="' + i + '" data-tf="' + f + '" value="' + (v == null ? '' : v) + '"' + (f === 't' ? ' placeholder="' + trimNum(tg0) + '"' : '') + (f === 'l' ? ' style="width:80px"' : ' style="width:64px"') + '></td>'; };
     var rows = S.trend.map(function (t, i) { var tg = t[3] != null ? t[3] : tg0, re = t[2] != null ? t[2] : (t[1] != null ? +(t[1] * tg / 100).toFixed(2) : null);
@@ -4040,8 +4042,9 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     on('evPPT', function () { buildPPT(); });
     var p = $('evPeriod'); if (p) p.onchange = function () { S.period = this.value.trim(); save(); render(); };
     var t = $('evTarget'); if (t) t.onchange = function () { S.target = num(this.value); save(); render(); };
-    var rgA = $('evRgA'), rgB = $('evRgB'), A0 = allPts(ev);
-    if (rgA) { var rg = function () { var a = +rgA.value, b = +rgB.value; if (a > b) { var x = a; a = b; b = x; } S.rgFrom = a === 0 ? '' : A0[a][0]; S.rgTo = b === A0.length - 1 ? '' : A0[b][0]; save(); render(); }; rgA.onchange = rg; rgB.onchange = rg; $('evRgAll').onclick = function () { S.rgFrom = S.rgTo = ''; save(); render(); }; }
+    var rgb = $('evRg'), A0 = allPts(ev);
+    if (rgb) { rgb.onchange = function (e) { var t = e.target; if (!t.dataset.rg) return; var k = t.dataset.rg.toUpperCase(), H = (S.rgHide || []).filter(function (l) { return String(l).toUpperCase() !== k; }); if (!t.checked) H.push(t.dataset.rg); S.rgHide = H; save(); render(); };
+      $('evRgAll').onclick = function () { S.rgHide = []; save(); render(); }; $('evRgNone').onclick = function () { S.rgHide = A0.map(function (t) { return t[0]; }); save(); render(); }; }
     var ed = $('evTrEd'); if (ed) { ed.ontoggle = function () { S._trOpen = ed.open; save(); };
       ed.onchange = function (e) { var t = e.target, i = t.dataset.tr; if (i == null) return; var r = S.trend[+i], tg0 = ev.target != null ? ev.target : 99.4, v = t.value.trim().replace(',', '.');
         if (t.dataset.tf === 'l') r[0] = v || 'Periode'; else { var n = v === '' ? null : num(v); var re = t.dataset.tf === 'r' ? n : (r[2] != null ? r[2] : (r[1] != null ? r[1] * ((r[3] != null ? r[3] : tg0)) / 100 : null)), tg = t.dataset.tf === 't' ? n : r[3];
