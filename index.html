@@ -4646,7 +4646,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       '<label>Batas comply (jam)<input id="ttThr" value="' + (S.thr != null ? S.thr : '') + '" placeholder="' + ev.thr + '" style="width:60px"></label>' +
       '<label class="kp-chip' + (S.prog === false ? '' : ' on') + '" style="align-self:center"><input type="checkbox" id="ttProg"' + (S.prog === false ? '' : ' checked') + '>Tampilkan PROG</label></div>' +
       '<div class="kp-row"><button class="btn" id="ttPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="ttSave" type="button">&#128190; Simpan ' + esc(ev.period) + ' ke riwayat</button>' +
-      '<span class="muted">Sumber: ' + esc(ev.file || 'Detail TTR FFG') + ' · ' + fN(ev.n) + ' tiket · NOT COMPLY = ' + esc(ev.tcol) + ' &gt; ' + ev.thr + ' jam · kendala dari Mapping Actsol' + (ev.hasMap ? '' : ' (<b>belum diupload</b>)') + (ev.pbNc != null ? (ev.nc === ev.pbNc && ev.n === ev.pbN ? ' · <b style="color:#2E7D32">&#10003; sama dengan Prabag</b>' : ' · <b style="color:#C00000">beda dengan Prabag (Not Comply ' + ev.pbNc + ', Jml ' + ev.pbN + ')</b>') : '') + (ev.noMap ? ' · ' + ev.noMap + ' tiket NOT COMPLY belum termapping (LAINNYA)' : '') + '</span></div></div>';
+      '<label class="btn ghost" style="cursor:pointer">&#128229; Impor tabel riwayat (Excel/CSV)<input type="file" id="ttImp" accept=".xlsx,.xls,.csv,.txt" hidden data-nogate="1"></label><span class="muted">Sumber: ' + esc(ev.file || 'Detail TTR FFG') + ' · ' + fN(ev.n) + ' tiket · NOT COMPLY = ' + esc(ev.tcol) + ' &gt; ' + ev.thr + ' jam · kendala dari Mapping Actsol' + (ev.hasMap ? '' : ' (<b>belum diupload</b>)') + (ev.pbNc != null ? (ev.nc === ev.pbNc && ev.n === ev.pbN ? ' · <b style="color:#2E7D32">&#10003; sama dengan Prabag</b>' : ' · <b style="color:#C00000">beda dengan Prabag (Not Comply ' + ev.pbNc + ', Jml ' + ev.pbN + ')</b>') : '') + (ev.noMap ? ' · ' + ev.noMap + ' tiket NOT COMPLY belum termapping (LAINNYA)' : '') + '</span></div></div>';
     h += slideHtml(ev) + editHtml(ev);
     box.innerHTML = h; bind(ev); draw(ev);
   }
@@ -4690,6 +4690,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     var ch = function (id, f) { var e = $(id); if (e) e.onchange = function () { f(e); save(); render(); }; };
     ch('ttPer', function (e) { S.period = e.value.trim(); }); ch('ttTgt', function (e) { S.tgt = num(e.value); }); ch('ttCol', function (e) { S.col = e.value || null; });
     ch('ttThr', function (e) { S.thr = num(e.value); }); ch('ttProg', function (e) { S.prog = e.checked; }); ch('ttIns', function (e) { S.ins = e.value; });
+    var im = $('ttImp'); if (im) im.onchange = function () { importTable(im.files[0]); im.value = ''; };
     on('ttInsR', function () { S.ins = ''; save(); render(); }); on('ttPpt', buildPPT);
     on('ttSave', function () { var U = String(ev.period).toUpperCase(), i = S.trend.findIndex(function (t) { return String(t.l).toUpperCase() === U; }), row = { l: ev.period, real: ev.real, tgt: S.tgt != null ? S.tgt : null };
       if (i >= 0) S.trend[i] = row; else S.trend.push(row);
@@ -4711,6 +4712,30 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       else if (t.id === 'ttTAdd') S.trend.push({ l: 'Periode', real: null, tgt: null });
       else if (t.id === 'ttGAdd') S.hist.labels.push('Periode');
       else return; save(); render(); };
+  }
+  // tabel riwayat: kolom Periode + kolom Ach per area (SUMATERA, JABODETABEK JABAR, JAWA BALI, PAMASUKA) + TOTAL; opsional kolom Real / Target nasional
+  function areaKey(h) { h = h.replace(/^\d+\s*/, ''); return /SUMATERA/.test(h) ? 'SUMATERA' : /JABO|JABAR/.test(h) ? 'JABODETABEK JABAR' : /JAWA ?BALI/.test(h) ? 'JAWA BALI' : /PAMASUKA/.test(h) ? 'PAMASUKA' : /^(TOTAL|NASIONAL|NAS|ACH)$/.test(h) ? 'TOTAL' : null; }
+  async function importTable(file) {
+    if (!file) return;
+    try {
+      var wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' }), aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+      var hi = aoa.findIndex(function (r) { return r.some(function (c) { return /^(PERIODE|AREA)$/i.test(String(c).trim()); }); }); if (hi < 0) throw new Error('Kolom Periode tidak ditemukan');
+      var H = aoa[hi].map(function (c) { return String(c).trim().toUpperCase().replace(/\s+/g, ' '); }), body = aoa.slice(hi + 1).filter(function (r) { return r.some(function (c) { return String(c).trim() !== ''; }); });
+      var pv = function (v) { if (v == null || v === '') return null; if (typeof v === 'number') return v <= 2 ? r2(v * 100) : r2(v); return num(String(v).replace('%', '').trim()); }, recs = [];
+      if (H[0] === 'AREA') { // format seperti di slide: baris = area, kolom = periode
+        H.forEach(function (h, k) { if (!k || !h || /GROWTH/.test(h) || h.length > 14) return; var o = { l: String(aoa[hi][k]).trim(), a: {} }; body.forEach(function (r) { var a = areaKey(String(r[0]).trim().toUpperCase()); if (a) o.a[a] = pv(r[k]); }); if (Object.keys(o.a).some(function (a) { return o.a[a] != null; })) recs.push(o); });
+      } else {
+        var ip = H.indexOf('PERIODE'), iR = H.findIndex(function (h) { return /^REAL/.test(h); }), iT = H.findIndex(function (h) { return /^TARGET/.test(h); });
+        body.forEach(function (r) { var o = { l: String(r[ip]).trim(), a: {}, real: iR >= 0 ? pv(r[iR]) : null, tgt: iT >= 0 ? pv(r[iT]) : null }; H.forEach(function (h, j) { var a = areaKey(h); if (a) o.a[a] = pv(r[j]); }); if (o.l) recs.push(o); });
+      }
+      var tg0 = EV && EV.tgt || 91;
+      recs.forEach(function (o) { var U = o.l.toUpperCase(), gi = S.hist.labels.findIndex(function (l) { return String(l).toUpperCase() === U; }); if (gi < 0) { S.hist.labels.push(o.l); gi = S.hist.labels.length - 1; }
+        Object.keys(o.a).forEach(function (a) { (S.hist.rows[a] = S.hist.rows[a] || [])[gi] = o.a[a]; });
+        var re = o.real != null ? o.real : (o.a.TOTAL != null ? r2(o.a.TOTAL * (o.tgt || tg0) / 100) : null); if (re == null) return;
+        var ti = S.trend.findIndex(function (t) { return String(t.l).toUpperCase() === U; }), row = { l: o.l, real: re, tgt: o.tgt };
+        if (ti >= 0) S.trend[ti] = row; else S.trend.push(row); });
+      save(); render(); toast(recs.length + ' periode diimpor ke riwayat TTR FFG');
+    } catch (e) { toast('Gagal impor: ' + e.message, true); }
   }
   var PIEC = ['#E7E6E6', '#7B1E24', '#BFBFBF', '#2F5597', '#D4A72C', '#7F7F7F', '#A9A9A9'];
   function draw(ev) {
@@ -4755,7 +4780,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       tx('TTR FFG Nasional', { x: 2.05, y: 0.76, w: 3.1, h: 0.25, fontSize: 9, bold: true, color: '262626', align: 'center' });
       var lbl = ev.pts.map(function (p) { return p.l.toUpperCase(); }), ser = function (n, k) { return { name: n, labels: lbl, values: ev.pts.map(function (p) { return p[k] == null ? null : r2(p[k]); }) }; };
       s.addChart(P.ChartType.line, [ser('Ach', 'ach'), ser('Realisasi', 'real'), ser('Target', 'tgt')], { x: 2.1, y: 1.0, w: 3.0, h: 2.4, chartColors: ['548235', '9C0006', 'A6A6A6'], lineSize: 2.5, lineSmooth: true, lineDataSymbol: 'circle', lineDataSymbolSize: 6,
-        showValue: true, dataLabelFormatCode: '0.0', dataLabelFontSize: 6.5, dataLabelFontBold: true, dataLabelPosition: 't', dataLabelColor: '262626', catAxisLabelFontSize: 6.5, valAxisHidden: true, valGridLine: { style: 'none' }, showLegend: true, legendPos: 'b', legendFontSize: 7 });
+        showValue: true, dataLabelFormatCode: '0.0', dataLabelFontSize: 6.5, dataLabelFontBold: true, dataLabelPosition: 't', dataLabelColor: '262626', catAxisLabelFontSize: 6.5, valAxisHidden: true, valAxisMinVal: 50, valAxisMaxVal: 105, valGridLine: { style: 'none' }, showLegend: true, legendPos: 'b', legendFontSize: 7 });
       // growth
       var gl = ev.gLabels.slice(-4), hd = { bold: true, color: 'FFFFFF', fill: { color: RED }, align: 'center', valign: 'middle' };
       var G = [[{ text: 'Growth WoW TTR FFG', options: { colspan: gl.length + 3, bold: true, color: '262626', fill: { color: 'E7E6E6' }, align: 'center' } }], ['Area'].concat(gl, [ev.period, 'Growth']).map(function (t) { return { text: t, options: hd }; })];
