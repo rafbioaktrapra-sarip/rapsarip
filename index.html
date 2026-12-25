@@ -696,10 +696,9 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     var br = Object.keys(byB).map(function (b) { var a = agg(byB[b]); a.name = b; a.rows = byB[b]; return a; }).filter(function (b) { return b.pi >= minPi; }).sort(function (a, b) { return a.real - b.real || b.pi - a.pi; });
     var progDetail = null, pb = pbInfo();
     if (pb) { // realisasi dari Performansi Prabag
-      N.realDetail = N.real; N.real = pb.tot.Real; tgt = pb.tgt || tgt; N.ach = pb.tot.Ach != null ? pb.tot.Ach : N.real / tgt * 100;
-      AREAS.forEach(function (k) { var x = pb.area[k]; if (x && x.Real != null) { area[k].realDetail = area[k].real; area[k].real = x.Real; } });
-      br.forEach(function (b) { var x = pb.br[key(b.name)]; b.realDetail = b.real; if (x && x.Real != null) { b.real = x.Real; b.pbOk = 1; } });
-      br.sort(function (a, b) { return a.real - b.real || b.pi - a.pi; });
+      // rule: realisasi = PS / PI dari detail; dari Prabag hanya target
+      N.realDetail = N.real; tgt = pb.tgt || tgt; N.ach = N.real / tgt * 100;
+      br.forEach(function (b) { b.realDetail = b.real; });
     }
     var b5 = br.slice(0, 5), prevFM = prevFmLabel(cur);
     b5.forEach(function (b) {
@@ -796,7 +795,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     EV = compute(); var E = EV, N = E.N;
     if (!TX) TX = autoTexts(E);
     $('ppRes').hidden = false;
-    var pbs = $('ppPbSt'); if (pbs) { var dd = pbData(); pbs.innerHTML = E.pb ? '&#9989; Realisasi (Real/Ach nasional, area, branch) dari <b>' + esc(E.pb.file) + '</b> · diupload ' + esc(E.pb.at) + ' · target ' + f2(E.tgt) + '%. Jumlah order dan kendala tetap dari detail.' : dd ? 'Realisasi dihitung dari detail (PS ÷ PI). Centang untuk memakai Performansi Prabag.' : 'Belum ada Performansi Prabag. Realisasi dihitung dari detail (PS ÷ PI). Upload Performansi Prabag lewat menu Upload Data untuk memakai realisasi resmi.'; }
+    var pbs = $('ppPbSt'); if (pbs) { var dd = pbData(); pbs.innerHTML = E.pb ? '&#9989; Realisasi dihitung dari detail: PS ÷ PI (' + E.N.ps + ' ÷ ' + E.N.pi + ' = ' + f2(E.N.real) + '%). Target ' + f2(E.tgt) + '% dari <b>' + esc(E.pb.file) + '</b> (diupload ' + esc(E.pb.at) + ').' : dd ? 'Realisasi dihitung dari detail (PS ÷ PI). Centang untuk memakai Performansi Prabag.' : 'Belum ada Performansi Prabag. Realisasi dihitung dari detail (PS ÷ PI). Upload Performansi Prabag lewat menu Upload Data untuk memakai realisasi resmi.'; }
     $('ppKpi').innerHTML = [['PI', fN(N.pi)], ['PS (PS/PI)', fN(N.ps) + ' · ' + f2(N.real) + '%'], ['Ach (target ' + E.tgt + '%)', f2(N.ach) + '%'], ['Saldo PI', fN(N.saldo) + ' · ' + f2(pc(N.saldo, N.pi)) + '%'], ['FO', fN(N.fo) + ' · ' + f2(pc(N.fo, N.pi)) + '%'], ['FO Pelanggan / Teknik / Lainnya', N.pel + ' / ' + N.tek + ' / ' + N.lain]]
       .map(function (x) { return '<div class="od-kpi"><b>' + esc(x[1]) + '</b><span>' + esc(x[0]) + '</span></div>'; }).join('');
     var wk = weeklyPrev(E.cur);
@@ -4544,6 +4543,17 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function wAch(v) { var t = 0, ok = true; K.forEach(function (x) { var a = achOf(v[x.k]); if (a == null) ok = false; else t += a * x.w / 100; }); return ok ? r2(t) : null; }
 
   /* ---------- ambil angka dari data Prabag ---------- */
+  // Realisasi PS PI dihitung ulang dari detail PS PI (Upload Data): PS / PI x 100, PI = semua order termapping (PS + Saldo PI + FO)
+  function pspiDetail() {
+    var g = window.__gen && window.__gen.get('pspi'); if (!g || !g.rows || !g.rows.length) return null;
+    var H = g.header.map(function (h) { return String(h).toUpperCase().trim(); }), iK = H.indexOf('KELOMPOK_STATUS'), iS = H.indexOf('STO'), iA = H.indexOf('AREA_TIF'); if (iK < 0) return null;
+    var MAP = { PS: 1, PI: 1, ACT_COM: 1, FO_WFM: 1, FO_UIM: 1, FO_ASAP: 1, FO_OSM: 1 }, sm = window.__dash && window.__dash.mapData ? window.__dash.mapData('sto') : {};
+    var o = { ps: 0, pi: 0, a: {}, b: {} }, add = function (t, k, ps) { var x = t[k] || (t[k] = { ps: 0, pi: 0 }); x.pi++; if (ps) x.ps++; };
+    g.rows.forEach(function (r) { var ks = String(r[iK] == null ? '' : r[iK]).toUpperCase().trim(); if (!MAP[ks]) return; var ps = ks === 'PS'; o.pi++; if (ps) o.ps++;
+      var m = iS >= 0 ? sm[String(r[iS] || '').toUpperCase().trim()] : null, ar = areaLbl(m ? m[3] : (iA >= 0 ? r[iA] : '')); if (/^AREA \d/.test(ar)) add(o.a, ar, ps);
+      if (m && m[1]) add(o.b, String(m[1]).replace(/^Branch\s+/i, ''), ps); });
+    return o.pi ? o : null;
+  }
   function fromPrabag(P) {
     var out = { v: {}, a: {}, br: {} }, R = P.rows, tot = R.filter(function (r) { return r.level === 'total'; })[0];
     K.forEach(function (x) {
@@ -4555,6 +4565,10 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       var ar = {}; R.filter(function (r) { return r.level === 'area'; }).forEach(function (r) { var v = r.vals[x.k] || {}; ar[areaLbl(r.name)] = { real: r2(v.Real), ach: r2(v.Ach) }; });
       out.a[x.k] = ar;
       out.br[x.k] = R.filter(function (r) { return r.level === 'branch' && r.vals[x.k] && r.vals[x.k].Real != null; }).map(function (r) { return { n: cap(r.name), real: r.vals[x.k].Real }; }).sort(function (a, b) { return a.real - b.real; }).slice(0, 3);
+      if (x.k === 'pspi') { var D = pspiDetail(), pr = function (z) { return z.pi ? r2(z.ps / z.pi * 100) : null; }, ac = function (v) { return v != null && tg ? r2(v / tg * 100) : null; };
+        if (D) { out.det = D; out.v.pspi = { real: pr(D), tgt: tg, ach: ac(pr(D)) };
+          Object.keys(ar).concat(Object.keys(D.a)).forEach(function (k) { var z = D.a[k]; ar[k] = z ? { real: pr(z), ach: ac(pr(z)) } : { real: null, ach: null }; });
+          out.br.pspi = Object.keys(D.b).map(function (k) { return { n: cap(k), real: pr(D.b[k]) }; }).sort(function (a, b) { return a.real - b.real; }).slice(0, 3); } }
     });
     return out;
   }
@@ -4752,7 +4766,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
   window.__kpProv = { get: function () { return EV; }, build: buildPPT };
   var t; function later() { clearTimeout(t); t = setTimeout(render, 80); }
-  document.addEventListener('prabag:update', later);
+  ['prabag:update', 'gen:update', 'dash:map'].forEach(function (e) { document.addEventListener(e, later); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
 })();
 </script>
