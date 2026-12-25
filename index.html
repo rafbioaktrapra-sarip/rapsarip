@@ -1341,6 +1341,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     'idb:det_tti': { t: 'Detail TTI Compliance', use: 'TTI COMPLIANCE HSI', slot: 'tti' },
     'idb:prabag': { t: 'Performansi Prabag', use: 'FFG · TTR · TTI · PS to PI', slot: 'prabag' },
     'idb:flagsto': { t: 'Flagging STO', use: 'FFG HSI', slot: 'flag' },
+    'idb:actsol': { t: 'Mapping Actsol FFG & TTR FFG', use: 'FFG HSI · TTR FFG HSI', slot: 'actsol' },
     'ls:dashEvaluasiSA.v1': { t: 'Mapping & pengaturan Service Availability', use: 'Service Availability · FFG HSI', slots: [['area', 'Mapping Area'], ['g1', 'Mapping IS GAMAS 1'], ['g0', 'Mapping IS GAMAS 0']] },
     'ls:psPiHist.v1': { t: 'Riwayat PS to PI (grafik & tren)', use: 'PS TO PI RATIO', go: 'pspi' },
     'ls:saLastUpdate': { t: 'Info upload terakhir Detail Open SA', use: 'Service Availability', slot: 'sa' },
@@ -1923,7 +1924,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <div class="od-card"><h3>Jumlah tiket per Branch (file asli)</h3><div class="od-tbl" id="odTbl"></div></div>
 </div>
 </main></div>
-<div class="module" id="mod-m3" style="--c:#E085A1"><div class="modhead"><h1>TTR FFG HSI</h1></div><main><div id="pb-m3"></div><div id="gd-m3"></div></main></div>
+<div class="module" id="mod-m3" style="--c:#E085A1"><div class="modhead"><h1>TTR FFG HSI</h1></div><main><div id="pb-m3"></div><div id="gd-m3"></div><div id="ttrAct"></div></main></div>
 <div class="module" id="mod-m4" style="--c:#526732"><div class="modhead"><h1>TTI COMPLIANCE HSI</h1></div><main><div id="pb-m4"></div><div id="gd-m4"></div></main></div>
 <div class="module" id="mod-m5" style="--c:#E98C85"><div class="modhead"><h1>PS TO PI RATIO</h1></div><main><div class="card pp-card"><h2>PPT Evaluasi PS–PI HSI</h2>
 <p class="muted" style="margin:-6px 0 14px">Upload detail PS/PI (.xls, .xlsx, .csv), cek angka & teks, lalu download PPT 3 slide sesuai template.</p>
@@ -3773,7 +3774,12 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function catOf(g, seg, sol) { var k = g + '|' + seg + '|' + sol; return S.catOv[k] || defaultCat(g, seg, sol); }
   function classifier() {
     var F = window.__ffg, st = F.get(), col = function (n) { var u = n.toUpperCase(); return st.header.map(function (h) { return String(h).trim().toUpperCase(); }).indexOf(u); };
-    var iA = col('actual_solution'), iG = col('is_gamas'), map = solMap();
+    var iA = col('actual_solution'), iG = col('is_gamas'), map = solMap(), AM = window.__actsol && window.__actsol.get();
+    if (AM) return function (row) { // Mapping Actsol FFG & TTR FFG: Kategori / Sub langsung dari file mapping
+      var a = String(row[iA] == null ? '' : row[iA]).trim(), g = iG >= 0 && String(row[iG]).trim() === '1' ? '1' : '0', m = window.__actsol.lookup(a);
+      if (!m) return a ? { g: g, act: a, seg: '#N/A', sol: '', pen: '', cat: S.catOv[g + '|#N/A|*'] || 'LAINNYA', sub: NO_MAP, unmapped: true } : { g: g, act: '', seg: '#N/A', sol: '', pen: '', cat: S.catOv[g + '|#N/A|'] || 'LAINNYA', sub: NO_ACT, noAct: true };
+      return { g: g, act: a, seg: m[0], sol: m[1], pen: '', cat: S.catOv[g + '|' + m[0] + '|' + m[1]] || m[0], sub: m[1], viaActsol: true };
+    };
     return function (row) {
       var a = String(row[iA] == null ? '' : row[iA]).trim(), g = iG >= 0 && String(row[iG]).trim() === '1' ? '1' : '0';
       if (!a) return { g: g, act: '', seg: '#N/A', sol: '', pen: '', cat: S.catOv[g + '|#N/A|'] || 'LAINNYA', sub: NO_ACT, noAct: true };
@@ -3848,7 +3854,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       ev.unm = Object.keys(unm).map(function (k) { return unm[k]; }).sort(function (a, b) { return b.n - a.n; });
       ev.combos = Object.keys(combos).map(function (k) { var p = k.split('|'); return { g: p[0], seg: p[1], sol: p[2], n: combos[k] }; }).sort(function (a, b) { return b.n - a.n; });
       ev.segG = Object.keys(segG).map(function (k) { return { seg: k, g0: segG[k][0], g1: segG[k][1] }; }).sort(function (a, b) { return (b.g0 + b.g1) - (a.g0 + a.g1); });
-      ev.pieNas = PIE_NAS.map(function (c) { return c === 'LAINNYA' ? (cat.LAINNYA || 0) + (cat['NON TEKNIS'] || 0) + (cat['ODC/ODP'] || 0) : (cat[c] || 0); });
+      ev.pieNas = PIE_NAS.map(function (c) { if (c !== 'LAINNYA') return cat[c] || 0; var t = 0; Object.keys(cat).forEach(function (k) { if (k === 'LAINNYA' || PIE_NAS.indexOf(k) < 0) t += cat[k] || 0; }); return t; });
       ev.b5n = 0; ev.b5bk = [0, 0, 0]; ev.b5cat = {};
       Object.keys(b5).forEach(function (i) { var o = b5[i]; ev.b5n += o.n; o.bk.forEach(function (x, j) { ev.b5bk[j] += x; }); Object.keys(o.cat).forEach(function (c) { var k = PIE_B5.indexOf(c) >= 0 ? c : 'LAINNYA'; ev.b5cat[k] = (ev.b5cat[k] || 0) + o.cat[c]; }); });
       ev.pieB5 = PIE_B5.map(function (c) { return ev.b5cat[c] || 0; });
@@ -3939,7 +3945,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       var kr = kendalaRows(ev, 0);
       h.push('<div class="grid g2"><div class="card"><h2>RCA FFG Nasional — tabel kendala</h2><div class="scroll" style="max-height:520px"><table class="tbl sm ev-kend"><thead><tr><th>Kendala</th><th>Jumlah</th><th>%</th></tr></thead><tbody>' +
         kr.map(function (r) { return '<tr class="' + (r.cat ? 'ev-cat' : 'ev-sub') + '"><td>' + esc(r.k) + '</td><td>' + fN(r.n) + '</td><td>' + p1(r.n, ev.total) + '</td></tr>'; }).join('') + '<tr class="tot"><td>Total</td><td>' + fN(ev.total) + '</td><td>100%</td></tr></tbody></table></div><div class="muted" style="margin-top:6px">Di PPT tabel dipotong ke 25 baris (sub kendala terkecil tidak ditampilkan).</div></div>' +
-        '<div class="card"><h2>Komposisi kendala nasional</h2><div class="chartbox" style="height:300px"><canvas id="evComp" aria-label="Komposisi kendala nasional"></canvas></div><div class="muted">Di PPT jadi pie: LAINNYA = Lainnya + Non Teknis + ODC/ODP.</div></div></div>');
+        '<div class="card"><h2>Komposisi kendala nasional</h2><div class="chartbox" style="height:300px"><canvas id="evComp" aria-label="Komposisi kendala nasional"></canvas></div><div class="muted">Di PPT jadi pie: LAINNYA = Lainnya + kategori lain (Non Teknis, ODC/ODP, Permintaan, …).</div></div></div>');
     }
     if (ev.hasDet) {
       if (ev.lok) {
@@ -3963,7 +3969,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     bind(ev); drawCharts(ev);
   }
   function renderGrouping(ev) {
-    return '<div class="card"><h2>Grouping actual solution × IS GAMAS</h2><div class="muted" style="margin-bottom:8px">IS GAMAS 1 memakai Mapping IS GAMAS 1, IS GAMAS 0 memakai Mapping IS GAMAS 0.</div><div class="ev-grp"><div><table class="tbl sm"><thead><tr><th>SEGMEN</th><th>IS GAMAS 0</th><th>IS GAMAS 1</th><th>Total</th></tr></thead><tbody>' +
+    return '<div class="card"><h2>Grouping actual solution × IS GAMAS</h2><div class="muted" style="margin-bottom:8px">' + (window.__actsol && window.__actsol.get() ? 'Kategori memakai Mapping Actsol FFG &amp; TTR FFG (' + esc(window.__actsol.get().file) + ').' : 'IS GAMAS 1 memakai Mapping IS GAMAS 1, IS GAMAS 0 memakai Mapping IS GAMAS 0.') + '</div><div class="ev-grp"><div><table class="tbl sm"><thead><tr><th>SEGMEN</th><th>IS GAMAS 0</th><th>IS GAMAS 1</th><th>Total</th></tr></thead><tbody>' +
       ev.segG.map(function (o) { return '<tr><td>' + esc(o.seg) + '</td><td>' + (o.g0 || '') + '</td><td>' + (o.g1 || '') + '</td><td><b>' + (o.g0 + o.g1) + '</b></td></tr>'; }).join('') + '</tbody></table></div>' +
       '<div><div class="row" style="margin-bottom:8px;gap:8px"><label>Cari<input id="evGrpQ" placeholder="actual solution / segmen"></label><label>IS GAMAS<select id="evGrpG"><option value="">Semua</option><option>0</option><option>1</option></select></label></div><div class="scroll" style="max-height:420px" id="evGrpT"></div></div></div></div>';
   }
@@ -4169,7 +4175,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   }
 
   var tm = null; function later() { clearTimeout(tm); tm = setTimeout(render, 30); }
-  document.addEventListener('ffg:update', later); document.addEventListener('prabag:update', later); document.addEventListener('dash:map', later); document.addEventListener('flag:update', later);
+  document.addEventListener('ffg:update', later); document.addEventListener('prabag:update', later); document.addEventListener('dash:map', later); document.addEventListener('flag:update', later); document.addEventListener('actsol:update', later);
   document.addEventListener('click', function (e) { if (e.target.closest('[data-mod="m2"]')) setTimeout(function () { Object.keys(charts).forEach(function (k) { charts[k].resize(); }); }, 60); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
   window.__ffgEval = { compute: compute, buildPPT: buildPPT, suggest: suggest };
@@ -4331,6 +4337,99 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   get().then(function (v) { if (v && v.map) { data = v; document.dispatchEvent(new CustomEvent('flag:update')); } });
 })();
 </script>
+<script id="actsol-map">/* Mapping Actsol FFG & TTR FFG: actual_solution → Kategori / Sub, dipakai slide FFG HSI & TTR FFG HSI */
+(function () {
+  'use strict';
+  var DB = 'dashOperation', STORE = 'ffg', KEY = 'actsol', data = null;
+  function idb() { return new Promise(function (res, rej) { var r = indexedDB.open(DB, 1); r.onupgradeneeded = function () { r.result.createObjectStore(STORE); }; r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+  function put(v) { return idb().then(function (db) { return new Promise(function (res, rej) { var tx = db.transaction(STORE, 'readwrite'); tx.objectStore(STORE).put(v, KEY); tx.oncomplete = res; tx.onerror = function () { rej(tx.error); }; }); }); }
+  function get() { return idb().then(function (db) { return new Promise(function (res) { var q = db.transaction(STORE, 'readonly').objectStore(STORE).get(KEY); q.onsuccess = function () { res(q.result); }; q.onerror = function () { res(null); }; }); }); }
+  function U(x) { return String(x == null ? '' : x).trim().toUpperCase(); }
+  async function rowsOf(file) {
+    var head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+    if (head[0] === 0xD0 && head[1] === 0xCF || (/\.xls$/i.test(file.name) && /^\s*</.test(new TextDecoder().decode(head)))) { var wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' }); return XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }); }
+    if (head[0] === 0x50 && head[1] === 0x4B) { var r = await window.readXlsxSheets(file, function (n) { var m = n.filter(function (x) { return /mapping/i.test(x); }); return [m[0] || n[0]]; }); return r.data[Object.keys(r.data)[0]] || []; }
+    var t = (await file.text()).replace(/^\uFEFF/, ''), lines = t.split(/\r?\n/).filter(function (l) { return l.trim(); });
+    var dl = ['|', '\t', ';', ','].sort(function (a, b) { return lines[0].split(b).length - lines[0].split(a).length; })[0];
+    return lines.map(function (l) { return window.splitDelimited(l, dl); });
+  }
+  function build(rows, file) {
+    var hi = -1, iA = -1, iK = -1, iS = -1;
+    for (var i = 0; i < Math.min(rows.length, 15) && hi < 0; i++) {
+      var H = (rows[i] || []).map(U);
+      var a = H.findIndex(function (h) { return /^ACTUAL[ _]?SOLUTION$|^ACTSOL$/.test(h); }), k = H.indexOf('KATEGORI');
+      if (a >= 0 && k >= 0) { hi = i; iA = a; iK = k; iS = H.indexOf('SUB'); if (iS < 0) iS = H.findIndex(function (h) { return /^SUB/.test(h); }); }
+    }
+    if (hi < 0) throw new Error('Kolom actual_solution dan Kategori tidak ditemukan di ' + file);
+    var map = {}, list = [], cnt = {};
+    rows.slice(hi + 1).forEach(function (r) {
+      var raw = String(r[iA] == null ? '' : r[iA]).trim(), k = U(r[iK]); if (!raw || !k) return;
+      var key = U(raw), s = iS >= 0 ? U(r[iS]) : ''; if (key in map) return;
+      map[key] = [k, s || k]; list.push([raw, k, s || k]); cnt[k] = (cnt[k] || 0) + 1;
+    });
+    if (!list.length) throw new Error('Tidak ada baris mapping di ' + file);
+    return { map: map, list: list, counts: cnt, n: list.length, file: file, at: new Date().toLocaleString('id-ID') };
+  }
+  async function upload(files, say) {
+    say = say || function () {};
+    try {
+      var file = files[0]; if (!file) return;
+      if (!/\.(xlsx|xlsm|xls|csv|txt)$/i.test(file.name)) throw new Error('Format tidak didukung: ' + file.name + '. Gunakan .xlsx, .xls, .csv atau .txt');
+      say('Membaca ' + file.name + '…');
+      data = build(await rowsOf(file), file.name);
+      await put(data);
+      var msg = 'Mapping Actsol tersimpan: ' + data.n.toLocaleString('en-US') + ' actual solution, ' + Object.keys(data.counts).length + ' kategori.';
+      say(msg); toast(msg); document.dispatchEvent(new CustomEvent('actsol:update'));
+    } catch (e) { say('Gagal: ' + e.message); toast(e.message, true); }
+  }
+  function toast(m, e) { var t = document.getElementById('toast'); t.textContent = m; t.className = 'toast show' + (e ? ' err' : ''); clearTimeout(t._h); t._h = setTimeout(function () { t.className = 'toast'; }, 4500); }
+  // lookup: actual solution kosong memakai baris "(kosong)" bila ada
+  function lookup(act) { if (!data) return null; var k = U(act); return data.map[k || '(KOSONG)'] || null; }
+  window.__actsol = { upload: upload, get: function () { return data; }, lookup: lookup, build: build };
+  get().then(function (v) { if (v && v.map) { data = v; document.dispatchEvent(new CustomEvent('actsol:update')); } });
+})();
+</script>
+<script id="ttr-actsol">/* TTR FFG HSI: komposisi actual solution memakai Mapping Actsol FFG & TTR FFG */
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function fN(n) { return Math.round(n).toLocaleString('en-US'); }
+  function pc(a, b) { return b ? (a / b * 100).toFixed(1) + '%' : '0.0%'; }
+  var NOMAP = 'BELUM ADA MAPPING';
+  function compute() {
+    var g = window.__gen && window.__gen.get('ttr'), A = window.__actsol && window.__actsol.get();
+    if (!g || !g.rows || !g.rows.length) return { msg: 'Belum ada Detail TTR FFG. Upload di menu Upload Data (kartu Detail TTR FFG).' };
+    var H = g.header.map(function (h) { return String(h).trim().toUpperCase(); }), iA = H.findIndex(function (h) { return /^ACTUAL[ _]?SOLUTION$/.test(h); });
+    if (iA < 0) return { msg: 'Kolom actual_solution tidak ditemukan di Detail TTR FFG.' };
+    if (!A) return { msg: 'Belum ada Mapping Actsol FFG & TTR FFG. Upload di menu Upload Data.' };
+    var cat = {}, sub = {}, unm = {}, n = 0;
+    g.rows.forEach(function (r) {
+      var a = String(r[iA] == null ? '' : r[iA]).trim(), m = window.__actsol.lookup(a), c = m ? m[0] : 'LAINNYA', s = m ? m[1] : NOMAP; n++;
+      cat[c] = (cat[c] || 0) + 1; (sub[c] = sub[c] || {})[s] = (sub[c][s] || 0) + 1; if (!m) unm[a || '(kosong)'] = (unm[a || '(kosong)'] || 0) + 1;
+    });
+    var cats = Object.keys(cat).sort(function (a, b) { return cat[b] - cat[a]; }).map(function (c) {
+      return { c: c, n: cat[c], subs: Object.keys(sub[c]).sort(function (a, b) { return sub[c][b] - sub[c][a]; }).map(function (s) { return { s: s, n: sub[c][s] }; }) }; });
+    return { n: n, cats: cats, unm: Object.keys(unm).sort(function (a, b) { return unm[b] - unm[a]; }).map(function (k) { return { a: k, n: unm[k] }; }), file: A.file };
+  }
+  function render() {
+    var box = $('ttrAct'); if (!box) return; var ev = compute(); window.__ttrAct = ev;
+    var h = '<section class="card ta-card"><div class="ta-h"><h2>Komposisi Actual Solution TTR FFG</h2><span class="muted">Mapping: ' + esc(ev.file || '-') + '</span></div>';
+    if (ev.msg) { box.innerHTML = h + '<p class="muted">' + esc(ev.msg) + '</p></section>'; return; }
+    h += '<p class="muted">' + fN(ev.n) + ' tiket dikelompokkan per Kategori dan Sub sesuai Mapping Actsol FFG &amp; TTR FFG.</p><div class="ta-grid">';
+    ev.cats.forEach(function (c) {
+      h += '<div class="ta-cat"><div class="ta-ct"><b>' + esc(c.c) + '</b><span>' + fN(c.n) + ' · ' + pc(c.n, ev.n) + '</span></div><div class="ta-bar"><i style="width:' + (c.n / ev.cats[0].n * 100).toFixed(1) + '%"></i></div><ul>' +
+        c.subs.slice(0, 5).map(function (s) { return '<li><span>' + esc(s.s) + '</span><b>' + fN(s.n) + '</b></li>'; }).join('') + (c.subs.length > 5 ? '<li class="muted">+' + (c.subs.length - 5) + ' sub lain</li>' : '') + '</ul></div>';
+    });
+    h += '</div>';
+    if (ev.unm.length) h += '<div class="ta-unm"><b>' + ev.unm.length + ' actual solution belum ada di mapping</b> (dihitung LAINNYA): ' + ev.unm.slice(0, 8).map(function (u) { return esc(u.a) + ' (' + u.n + ')'; }).join(', ') + (ev.unm.length > 8 ? ', …' : '') + '. Tambahkan ke file mapping lalu upload ulang.</div>';
+    box.innerHTML = h + '</section>';
+  }
+  var t; function later() { clearTimeout(t); t = setTimeout(render, 80); }
+  ['actsol:update', 'gen:update'].forEach(function (e) { document.addEventListener(e, later); });
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
+})();
+</script>
 <script>/* Pusat upload: satu kartu di halaman depan untuk semua data */
 (function () {
   'use strict';
@@ -4344,7 +4443,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     { k: 'ttr', t: 'Detail TTR FFG', d: 'Detail tiket TTR FFG. Maks. 4 file (.xlsx, .xls, .txt, .csv, .zip), digabung jadi 1.', use: 'TTR FFG HSI', c: '#E085A1', gen: 'ttr', ext: '.xlsx,.xlsm,.xls,.csv,.txt,.zip', multi: 1, add: 'gen' },
     { k: 'pspi', t: 'Detail PS to PI Ratio', d: 'Detail PS / PI. Maks. 4 file (.xlsx, .xls, .txt, .csv, .zip), digabung jadi 1.', use: 'PS TO PI RATIO', c: '#E98C85', gen: 'pspi', ext: '.xlsx,.xlsm,.xls,.csv,.txt,.zip', multi: 1, add: 'gen' },
     { k: 'tti', t: 'Detail TTI Compliance', d: 'Detail TTI 1x24 jam. Maks. 4 file (.xlsx, .xls, .txt, .csv, .zip), digabung jadi 1.', use: 'TTI COMPLIANCE HSI', c: '#526732', gen: 'tti', ext: '.xlsx,.xlsm,.xls,.csv,.txt,.zip', multi: 1, add: 'gen' },
-    { k: 'flag', t: 'Flagging STO', d: 'Konfirm flagging STO Inner / Outer / Wilsus (kolom STO dan KONFIRM TERBARU STO TYPE).', use: 'FFG HSI', c: '#83A5B1', flag: 1, ext: '.xlsx,.xlsm,.xls,.csv,.txt' }
+    { k: 'flag', t: 'Flagging STO', d: 'Konfirm flagging STO Inner / Outer / Wilsus (kolom STO dan KONFIRM TERBARU STO TYPE).', use: 'FFG HSI', c: '#83A5B1', flag: 1, ext: '.xlsx,.xlsm,.xls,.csv,.txt' },
+    { k: 'actsol', t: 'Mapping Actsol FFG & TTR FFG', d: 'Kolom actual_solution → Kategori / Sub. Dipakai untuk slide FFG HSI dan TTR FFG HSI.', use: 'FFG HSI · TTR FFG HSI', c: '#C9707F', actsol: 1, ext: '.xlsx,.xlsm,.xls,.csv,.txt' }
   ];
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -4357,6 +4457,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if (s.k === 'prabag') { var p = window.__prabag && window.__prabag.get(); return p ? { at: p.at } : {}; }
     if (s.k === 'ffg') { var st = window.__ffg && window.__ffg.get(); return st && st.meta && st.rows.length ? { at: st.meta.at } : {}; }
     if (s.flag) { var fl = window.__flag && window.__flag.get(); return fl ? { at: fl.at } : {}; }
+    if (s.actsol) { var am = window.__actsol && window.__actsol.get(); return am ? { at: am.at } : {}; }
     var g = window.__gen && window.__gen.get(s.gen); return g ? { at: g.meta.at } : {};
   }
   function luHtml(l) { return l.at ? 'Last update: <b>' + esc(l.at) + '</b>' + esc(l.note || '') : l.base ? 'Last update: <b>bawaan</b> (mapping dari file awal)' : 'Last update: belum pernah diupload'; }
@@ -4369,6 +4470,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if (s.k === 'prabag') { var p = window.__prabag && window.__prabag.get(); return p ? { ok: 1, txt: '<b>' + esc(p.file) + '</b>' } : { ok: 0, txt: 'Belum ada file.' }; }
     if (s.k === 'ffg') { var st = window.__ffg && window.__ffg.get(); return st && st.rows.length ? { ok: 1, txt: '<b>' + (st.meta.files || []).length + ' file</b> · ' + fN(st.rows.length) + ' tiket' } : { ok: 0, txt: 'Belum ada detail.' }; }
     if (s.flag) { var fl = window.__flag && window.__flag.get(); return fl ? { ok: 1, txt: '<b>' + esc(fl.file) + '</b> · ' + fN(fl.n) + ' STO · ' + Object.keys(fl.counts).map(function (k) { return esc(k) + ' ' + fN(fl.counts[k]); }).join(', ') } : { ok: 0, txt: 'Belum ada file.' }; }
+    if (s.actsol) { var am = window.__actsol && window.__actsol.get(); return am ? { ok: 1, txt: '<b>' + esc(am.file) + '</b> · ' + fN(am.n) + ' actual solution · ' + Object.keys(am.counts).length + ' kategori' } : { ok: 0, txt: 'Belum ada file.' }; }
     var g = window.__gen && window.__gen.get(s.gen);
     return g ? { ok: 1, txt: '<b>' + g.meta.files.length + ' file</b> · ' + fN(g.rows.length) + ' baris' } : { ok: 0, txt: 'Belum ada detail.' };
   }
@@ -4403,6 +4505,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if (!s.multi && files.length > 1) files = [files[0]];
     el._mine = Date.now(); el.querySelector('.us-live').textContent = 'Memproses ' + Array.prototype.map.call(files, function (f) { return f.name; }).join(', ') + '…';
     if (s.flag) { window.__flag.upload(files, function (m) { el.querySelector('.us-live').textContent = m; }); return; }
+    if (s.actsol) { window.__actsol.upload(files, function (m) { el.querySelector('.us-live').textContent = m; }); return; }
     if (s.gen) { window.__gen.upload(s.gen, files, isAdd ? 'add' : 'replace', function (m) { el.querySelector('.us-live').textContent = m; }); return; }
     if (s.add === 'ffg') { var r = document.querySelector('input[name=ffgMode][value=' + (isAdd ? 'add' : 'replace') + ']'); if (r) r.checked = true; }
     var inp = $(s.inp), dt = new DataTransfer(); Array.prototype.forEach.call(files, function (f) { dt.items.add(f); });
@@ -4417,6 +4520,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     if (s.k === 'ffg') { var st = window.__ffg && window.__ffg.get(); return st && st.rows.length ? { header: st.header, rows: st.rows, src: (st.meta && st.meta.files || []).join(', ') } : null; }
     if (s.gen) { var g = window.__gen && window.__gen.get(s.gen); return g ? { header: g.header, rows: g.rows, src: g.meta && g.meta.files.map(function (f) { return f && f.name || f; }).join(', ') } : null; }
     if (s.k === 'prabag') { var p = window.__prabag && window.__prabag.get(); return p ? generic(p, p.file) : null; }
+    if (s.actsol) { var am = window.__actsol && window.__actsol.get(); return am ? { header: ['actual_solution', 'Kategori', 'Sub'], rows: am.list, src: am.file } : null; }
     if (s.flag) { var fl = window.__flag && window.__flag.get(); return fl && fl.map ? { header: ['STO', fl.col || 'STO TYPE'], rows: Object.keys(fl.map).map(function (k) { return [k, fl.map[k]]; }), src: fl.file } : fl ? generic(fl, fl.file) : null; }
     return null;
   }
@@ -4464,7 +4568,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     }
   }
   var tm; function later() { clearTimeout(tm); tm = setTimeout(render, 60); }
-  ['dash:map', 'prabag:update', 'ffg:update', 'gen:update', 'sa:update', 'flag:update'].forEach(function (e) { document.addEventListener(e, later); });
+  ['dash:map', 'prabag:update', 'ffg:update', 'gen:update', 'sa:update', 'flag:update', 'actsol:update'].forEach(function (e) { document.addEventListener(e, later); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', later); else later();
   setTimeout(render, 800);
 })();
@@ -4492,6 +4596,7 @@ document.querySelectorAll('.module>header,.module>.modhead').forEach(function(e)
 .lh-x{position:absolute;top:6px;right:8px;border:0;background:#fff;border-radius:50%;width:24px;height:24px;cursor:pointer;font-weight:700;color:#999}
 .lh-m{margin-top:8px;padding:6px 8px;border:1px solid #D8CFA8;border-radius:8px;font:inherit;font-size:13px;background:#fff}.lh-m.need{border-color:#D9534F;box-shadow:0 0 0 2px rgba(217,83,79,.2)}.lh-all{display:flex;align-items:center;gap:6px;font-size:13px}.lh-all select{padding:8px;border:1px solid #ccc;border-radius:8px;font:inherit}
 .lh-set{margin-top:10px;font-size:13px}.lh-set label{display:block;margin:8px 0}.lh-set input{width:100%;padding:8px;border:1px solid #ccc;border-radius:8px;margin-top:4px}
+.ta-card{margin-top:18px}.ta-h{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}.ta-h h2{margin:0;font-size:17px}.ta-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:10px}.ta-cat{border:1px solid #E3E6DE;border-radius:16px;padding:12px 14px;background:#fff}.ta-ct{display:flex;justify-content:space-between;font-size:13px}.ta-ct span{color:#6B7280}.ta-bar{height:6px;border-radius:9px;background:#F1F2EE;margin:8px 0}.ta-bar i{display:block;height:100%;border-radius:9px;background:#E085A1}.ta-cat ul{list-style:none;margin:0;padding:0;font-size:12px}.ta-cat li{display:flex;justify-content:space-between;gap:8px;padding:3px 0;border-top:1px dashed #EEE}.ta-unm{margin-top:12px;font-size:12.5px;background:#FFF6E5;border-radius:12px;padding:10px 12px}body.dark .ta-cat{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.12)}body.dark .ta-bar{background:rgba(255,255,255,.1)}body.dark .ta-cat li{border-color:rgba(255,255,255,.08)}body.dark .ta-unm{background:rgba(255,200,80,.12)}
 </style>
 <script>
 /* Progress LHPP: 4 area x 3 gambar -> Google Apps Script -> Google Sheet */
