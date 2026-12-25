@@ -3624,8 +3624,24 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       out.push({ name: name, level: level, area: level === 'total' ? '' : area, region: level === 'branch' ? region : (level === 'region' ? name : ''), vals: vals });
     }
     if (!out.length) throw new Error('Tidak ada baris data di bawah header.');
+    if (!out.some(function (o) { return o.level === 'region' || o.level === 'branch'; })) relevel(out, groups);
     var gs = {}; Object.keys(groups).forEach(function (k) { gs[k] = { title: groups[k].title, cols: groups[k].cols.map(function (x) { return x.name; }) }; });
     return { groups: gs, rows: out };
+  }
+  /* Format tanpa indentasi (mis. "Area 1", "SUMBAGSEL", "BENGKULU", …, "Grand Total"):
+     level ditentukan dari angka: baris region = jumlah baris branch di bawahnya. */
+  var AREA_NM = { 1: 'SUMATERA', 2: 'JABODETABEK JABAR', 3: 'JAWA BALI', 4: 'PAMASUKA' };
+  function relevel(out, groups) {
+    var cols = []; Object.keys(groups).forEach(function (k) { groups[k].cols.forEach(function (c) { if (!/^(Real|Ach)$/i.test(c.name)) cols.push([k, c.name]); }); });
+    var w = function (o) { var t = 0; cols.forEach(function (c) { var v = o.vals[c[0]][c[1]]; if (v != null) t += v; }); return t; };
+    var area = '', region = '', need = null, acc = 0;
+    out.forEach(function (o) {
+      var am = /^AREA\s*(\d+)$/i.exec(o.name) || /^(\d+)\s+\S/.exec(o.name);
+      if (/^(GRAND\s*)?TOTAL\b/i.test(o.name)) { o.level = 'total'; o.name = 'TOTAL'; o.area = ''; o.region = ''; need = null; return; }
+      if (am) { o.level = 'area'; if (/^AREA/i.test(o.name) && AREA_NM[+am[1]]) o.name = am[1] + ' ' + AREA_NM[+am[1]]; area = o.name; region = ''; need = null; o.area = area; o.region = ''; return; }
+      if (need === null || Math.abs(acc - need) < 0.5) { o.level = 'region'; region = o.name; need = w(o); acc = 0; o.area = area; o.region = o.name; return; }
+      o.level = 'branch'; o.area = area; o.region = region; acc += w(o);
+    });
   }
   async function upload(file) {
     if (!file) return;
@@ -3719,7 +3735,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     dz.ondrop = function (e) { e.preventDefault(); dz.classList.remove('over'); upload(e.dataTransfer.files[0]); };
     document.addEventListener('click', function (e) { var t = e.target.closest('[data-mod]'); if (t) { var m = t.getAttribute('data-mod'); setTimeout(function () { if (charts[m]) charts[m].resize(); }, 50); } });
     renderAll();
-    get().then(function (v) { if (v && v.rows) { data = v; renderAll(); } });
+    get().then(function (v) { if (v && v.rows) { if (!v.rows.some(function (o) { return o.level === 'region' || o.level === 'branch'; })) { var gg = {}; Object.keys(v.groups).forEach(function (k) { gg[k] = { cols: v.groups[k].cols.map(function (n) { return { name: n }; }) }; }); relevel(v.rows, gg); put(v); } data = v; renderAll(); } });
   }
   window.__prabag = { parse: parse, get: function () { return data; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
