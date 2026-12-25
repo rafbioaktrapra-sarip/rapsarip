@@ -4717,13 +4717,14 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     Object.keys(charts).forEach(function (k) { charts[k].destroy(); }); charts = {};
     if (!window.Chart) return;
     var lbl = ev.pts.map(function (p) { return p.l.toUpperCase(); });
-    var vl = { id: 'ttVl', afterDatasetsDraw: function (c) { var x = c.ctx; x.save(); x.font = '700 9px sans-serif'; x.textAlign = 'center';
-      c.data.datasets.forEach(function (d, di) { c.getDatasetMeta(di).data.forEach(function (p, i) { var v = d.data[i]; if (v == null) return; var y = p.y + (di === 1 ? 14 : -8); x.fillStyle = '#fff'; var w = x.measureText(f1(v)).width + 6; x.fillRect(p.x - w / 2, y - 9, w, 12); x.fillStyle = d.borderColor; x.fillText(f1(v), p.x, y); }); }); x.restore(); } };
-    var c = $('ttcN'); if (c) charts.n = new Chart(c, { type: 'line', data: { labels: lbl, datasets: [
-      { label: 'Target', data: ev.pts.map(function (p) { return p.tgt; }), borderColor: '#262626', backgroundColor: '#262626', borderWidth: 2, pointRadius: 2 },
-      { label: 'Real', data: ev.pts.map(function (p) { return p.real; }), borderColor: '#9C0006', backgroundColor: '#9C0006', borderWidth: 2, pointRadius: 3, segment: { borderDash: function (s) { return ev.pts[s.p1DataIndex] && ev.pts[s.p1DataIndex].prog ? [4, 3] : undefined; } } },
-      { label: 'Ach', data: ev.pts.map(function (p) { return p.ach; }), borderColor: '#A6A6A6', backgroundColor: '#A6A6A6', borderWidth: 2, pointRadius: 3 }] }, plugins: [vl],
-      options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 10 } }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 14, font: { size: 10 } } } }, scales: { x: { grid: { display: false }, ticks: { font: { size: 9 } } }, y: { display: false, grace: '10%' } } } });
+    var last = ev.pts.length - 1, hasProg = last >= 0 && ev.pts[last].prog, dash = function (c) { return hasProg && c.p1DataIndex === last ? [5, 4] : undefined; };
+    var mk = function (name, k, col, box, txt, pos) { return { label: name, data: ev.pts.map(function (p) { return p[k]; }), borderColor: col, backgroundColor: col, borderWidth: 3, pointRadius: 5, tension: 0.4, segment: { borderDash: dash }, _box: box, _txt: txt, _pos: pos }; };
+    var boxLbl = { id: 'ttBox', afterDatasetsDraw: function (ch) { var c = ch.ctx; c.save(); c.font = '700 10px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      ch.data.datasets.forEach(function (d, di) { var m = ch.getDatasetMeta(di); if (m.hidden) return; m.data.forEach(function (pt, i) { var v = d.data[i]; if (v == null) return; var s = (+v).toFixed(1), w = c.measureText(s).width + 8, h = 15, y = pt.y + (d._pos === 'b' ? 15 : d._pos === 't2' ? -28 : -14);
+        c.fillStyle = d._box; c.fillRect(pt.x - w / 2, y - h / 2, w, h); c.fillStyle = d._txt; c.fillText(s, pt.x, y); }); }); c.restore(); } };
+    var c = $('ttcN'); if (c) charts.n = new Chart(c, { type: 'line', data: { labels: lbl, datasets: [mk('Ach', 'ach', '#548235', '#E2F0D9', '#000', 't'), mk('Realisasi', 'real', '#9C0006', '#E6B8B7', '#000', 'b'), mk('Target', 'tgt', '#A6A6A6', '#F2F2F2', '#404040', 't2')] }, plugins: [boxLbl],
+      options: { responsive: true, maintainAspectRatio: false, layout: { padding: { top: 24, left: 14, right: 14 } }, interaction: { mode: 'index', intersect: false }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 22, boxHeight: 3, font: { size: 10 } } }, tooltip: { callbacks: { label: function (x) { return x.dataset.label + ': ' + f2(x.parsed.y) + '%'; } } } },
+        scales: { x: { grid: { display: false }, ticks: { font: { size: 9 } } }, y: { display: false, grace: '12%' } } } });
     var pie = function (id, data) { var e = $(id); if (!e || !data.length) return; charts[id] = new Chart(e, { type: 'pie', data: { labels: data.map(function (d) { return d[0]; }), datasets: [{ data: data.map(function (d) { return d[1]; }), backgroundColor: id === 'ttcK' ? ['#7B1E24', '#BFBFBF', '#2F5597', '#E7E6E6', '#D4A72C', '#7F7F7F'] : ['#7B1E24', '#E2DCCF', '#BFBFBF'] }] },
       plugins: [{ id: 'pl', afterDatasetsDraw: function (c) { var x = c.ctx, tot = data.reduce(function (s, d) { return s + d[1]; }, 0); x.save(); x.font = '700 10px sans-serif'; x.textAlign = 'center';
         c.getDatasetMeta(0).data.forEach(function (a, i) { var p = a.tooltipPosition(), v = data[i][1] / tot * 100; if (v < 4) return; x.fillStyle = i === 0 ? '#fff' : '#262626'; x.fillText(Math.round(v) + '%', p.x, p.y); }); x.restore(); } }],
@@ -4753,8 +4754,8 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       box({ x: 2.05, y: 0.72, w: 3.1, h: 2.72, fill: { color: 'FFFFFF' }, line: { color: 'D9D9D9', width: 1 } });
       tx('TTR FFG Nasional', { x: 2.05, y: 0.76, w: 3.1, h: 0.25, fontSize: 9, bold: true, color: '262626', align: 'center' });
       var lbl = ev.pts.map(function (p) { return p.l.toUpperCase(); }), ser = function (n, k) { return { name: n, labels: lbl, values: ev.pts.map(function (p) { return p[k] == null ? null : r2(p[k]); }) }; };
-      s.addChart(P.ChartType.line, [ser('Target', 'tgt'), ser('Real', 'real'), ser('Ach', 'ach')], { x: 2.1, y: 1.0, w: 3.0, h: 2.4, chartColors: ['262626', '9C0006', 'A6A6A6'], lineSize: 1.5, lineDataSymbol: 'circle', lineDataSymbolSize: 4,
-        showValue: true, dataLabelFormatCode: '0.0', dataLabelFontSize: 6, dataLabelFontBold: true, dataLabelPosition: 't', catAxisLabelFontSize: 6.5, valAxisHidden: true, valGridLine: { style: 'none' }, showLegend: true, legendPos: 'b', legendFontSize: 7 });
+      s.addChart(P.ChartType.line, [ser('Ach', 'ach'), ser('Realisasi', 'real'), ser('Target', 'tgt')], { x: 2.1, y: 1.0, w: 3.0, h: 2.4, chartColors: ['548235', '9C0006', 'A6A6A6'], lineSize: 2.5, lineSmooth: true, lineDataSymbol: 'circle', lineDataSymbolSize: 6,
+        showValue: true, dataLabelFormatCode: '0.0', dataLabelFontSize: 6.5, dataLabelFontBold: true, dataLabelPosition: 't', dataLabelColor: '262626', catAxisLabelFontSize: 6.5, valAxisHidden: true, valGridLine: { style: 'none' }, showLegend: true, legendPos: 'b', legendFontSize: 7 });
       // growth
       var gl = ev.gLabels.slice(-4), hd = { bold: true, color: 'FFFFFF', fill: { color: RED }, align: 'center', valign: 'middle' };
       var G = [[{ text: 'Growth WoW TTR FFG', options: { colspan: gl.length + 3, bold: true, color: '262626', fill: { color: 'E7E6E6' }, align: 'center' } }], ['Area'].concat(gl, [ev.period, 'Growth']).map(function (t) { return { text: t, options: hd }; })];
