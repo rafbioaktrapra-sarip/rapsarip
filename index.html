@@ -6310,9 +6310,9 @@ body.dark .kp-slide{background:#fff}
   function hasNum(v){return /\d/.test(String(v==null?'':v))}
   function qc2Rules(srcHdr,src,out,headers,flags,stat){
     function si(){for(var a=0;a<arguments.length;a++){var nm=norm(arguments[a]);for(var j=0;j<srcHdr.length;j++)if(norm(srcHdr[j])===nm)return j}return -1}
-    var jP=si('PACKAGE'),jL=si('LAYANAN'),jS=si('SPEEDY','NO_INET'),jV=si('POTS','NO_VOICE');
+    var jP=si('PACKAGE','PAKET_LAYANAN'),jL=si('LAYANAN'),jS=si('SPEEDY','NO_INET'),jV=si('POTS','NO_VOICE');
     var oL=headers.indexOf('LAYANAN'),oT1=headers.indexOf('TIPE PEKERJAAN'),oT2=headers.indexOf('TIPE_PEKERJAAN');
-    var wms=jP>=0&&/WMS/i.test(String(src[jP]||''));
+    var wms=jP>=0&&/WMS|WIFI MANAGED SERVICE/i.test(String(src[jP]||''));
     if(wms){if(oL>=0)out[oL]='WIFI';if(oT1>=0)out[oT1]='WIFI';if(oT2>=0)out[oT2]='WIFI';stat.wms++;return}
     var lay=jL>=0?String(src[jL]||'').trim():'';
     if(/^OTHER$/i.test(lay)&&oL>=0){var sp=jS>=0&&hasNum(src[jS]),po=jV>=0&&hasNum(src[jV]);
@@ -6321,13 +6321,13 @@ body.dark .kp-slide{background:#fff}
     [oT1,oT2].forEach(function(o){if(o<0)return;var v=out[o],m=QC2_TIPE_N[tnorm(v)];if(m){out[o]=m}else{flags[o]='Tipe pekerjaan tidak ada di daftar';if(o===oT2||oT1<0)stat.tipeBad++}});
   }
   function tplKey(k){return 'tacticalTpl.'+k}
-  function getTpl(k){var t=null;try{t=JSON.parse(localStorage.getItem(tplKey(k))||'null')}catch(e){}if(!t&&PRESET[k]){t=JSON.parse(JSON.stringify(PRESET[k]));t.preset=1;var m=null;try{m=JSON.parse(localStorage.getItem(tplKey(k)+'.map')||'null')}catch(e){}t.map=m||{}}return t}
-  function saveMap(k,t){if(t.preset)localStorage.setItem(tplKey(k)+'.map',JSON.stringify(t.map));else localStorage.setItem(tplKey(k),JSON.stringify(t))}
+  function getTpl(k){var t=null;try{t=JSON.parse(localStorage.getItem(tplKey(k))||'null')}catch(e){}if(!t&&PRESET[k]){t=JSON.parse(JSON.stringify(PRESET[k]));t.preset=1;t.variant=(k==='qc2'&&window.__tcDatin)?'.datin':'';var m=null;try{m=JSON.parse(localStorage.getItem(tplKey(k)+'.map'+t.variant)||'null')}catch(e){}t.map=m||{}}return t}
+  function saveMap(k,t){if(t.preset)localStorage.setItem(tplKey(k)+'.map'+(t.variant||''),JSON.stringify(t.map));else localStorage.setItem(tplKey(k),JSON.stringify(t))}
   document.querySelectorAll('#mod-tc .tc-card').forEach(function(card){
     var k=card.dataset.k,label=k==='ps'?'PS':'QC2';
     var inp=card.querySelector('input[type=file]'),out=card.querySelector('.tc-out');
     var data=null;
-    function tplInfo(){var t=getTpl(k);return t?(t.preset?'<div class="muted" style="margin-top:6px">Format Tactical '+label+': <b>format bawaan</b> ('+t.headers.length+' kolom). Bisa diganti dengan upload Template Tactical.</div>':'<div class="muted" style="margin-top:6px">Template Tactical '+label+': <b>'+esc(t.name)+'</b> ('+t.headers.length+' kolom)</div>'):'<div class="muted" style="margin-top:6px">&#9888; Template format Tactical '+label+' belum ada. Upload contoh file Tactical lewat tombol <b>Template Tactical</b>.</div>'}
+    function tplInfo(){var t=getTpl(k);return t?(t.preset?'<div class="muted" style="margin-top:6px">'+(k==='qc2'&&window.__tcDatin?'Sumber terdeteksi: <b>Download QC2 Datin Wifi</b>. ':'')+'Format Tactical '+label+': <b>format bawaan</b> ('+t.headers.length+' kolom). Bisa diganti dengan upload Template Tactical.</div>':'<div class="muted" style="margin-top:6px">Template Tactical '+label+': <b>'+esc(t.name)+'</b> ('+t.headers.length+' kolom)</div>'):'<div class="muted" style="margin-top:6px">&#9888; Template format Tactical '+label+' belum ada. Upload contoh file Tactical lewat tombol <b>Template Tactical</b>.</div>'}
     function render(){
       var hdr=data.rows[0]||[],body=data.rows.slice(1);
       var h='<div>&#9989; <b>'+esc(data.name)+'</b> terbaca: sheet <b>'+esc(data.sheet)+'</b>, '+body.length.toLocaleString('id-ID')+' baris, '+hdr.length+' kolom.</div>';
@@ -6339,7 +6339,9 @@ body.dark .kp-slide{background:#fff}
       out.querySelector('.tc-fit').addEventListener('click',showMap);out.querySelector('.tc-chk').addEventListener('click',showCheck);
     }
     function alertMsg(m){var t=document.getElementById('toast');if(t){t.textContent=m;t.classList.add('on');setTimeout(function(){t.classList.remove('on')},3500)}}
-    function defIdx(t){var src=(data.rows[0]||[]).map(function(x){return String(x)});return t.headers.map(function(th){var want=t.src&&t.src[th]!=null?t.src[th]:th;return t.map&&t.map[th]!=null?t.map[th]:(want===''?-1:src.findIndex(function(s){return norm(s)===norm(want)}))})}
+    var DATIN_SRC={ORDER_ID_NEW:'v_order_id_sc',SC_ID:'v_order_id_sc',ORDER_ID_SC:'v_order_id_sc',WITEL:'v_tk_subregion',STO_CODE:'v_sto',TECHNICIAN:'v_technician',STATUS_NAME:'v_status_ut',QC_STATUS_NAME:'v_qc_status_name',TGL_PS:'v_tgl_ps',TGL_CREATE:'',TYPE_TRANS:'v_order_subtype',LAYANAN:'v_paket_layanan',PARTNER_NAME:'','TIPE PEKERJAAN':'v_tipe_pekerjaan',TIPE_PEKERJAAN:'v_tipe_pekerjaan',MESSAGES:''};
+    function isDatin(){return (data.rows[0]||[]).some(function(x){return /^v_status_ut$/i.test(String(x).trim())})}
+    function defIdx(t){var src=(data.rows[0]||[]).map(function(x){return String(x)});var dm=t.preset&&k==='qc2'&&isDatin()?DATIN_SRC:null;return t.headers.map(function(th){var want=dm&&dm[th]!=null?dm[th]:(t.src&&t.src[th]!=null?t.src[th]:th);return t.map&&t.map[th]!=null?t.map[th]:(want===''?-1:src.findIndex(function(s){return norm(s)===norm(want)}))})}
     function getIdx(t){var sel=out.querySelectorAll('.tc-map select');return sel.length?[].map.call(sel,function(x){return +x.value}):defIdx(t)}
     function build(t,idx){
         var dset=t.dates||[],nset=t.nums||[];
@@ -6373,7 +6375,7 @@ body.dark .kp-slide{background:#fff}
       if(!t){box.innerHTML='<div class="card" style="margin-top:10px;padding:12px">Upload dulu contoh file format Tactical '+label+' lewat tombol <b>Template Tactical</b>. Setelah itu kolom sumber akan dicocokkan otomatis ke kolom Tactical.</div>';return}
       var src=(data.rows[0]||[]).map(function(x){return String(x)});
       var h='<div style="margin-top:12px"><b>Pemetaan kolom</b> <span class="muted">(kolom Tactical &larr; kolom file sumber, cocok otomatis dari nama; bisa diubah)</span></div><div class="tc-prev"><table><tr><th>Kolom Tactical</th><th>Ambil dari kolom sumber</th></tr>';
-      t.headers.forEach(function(th,i){var want=t.src&&t.src[th]!=null?t.src[th]:th;var cur=t.map&&t.map[th]!=null?t.map[th]:(want===''?-1:src.findIndex(function(s){return norm(s)===norm(want)}));
+      var DI=defIdx(t);t.headers.forEach(function(th,i){var cur=DI[i];
         h+='<tr><td>'+esc(th)+'</td><td><select data-i="'+i+'"><option value="-1">(kosong)</option>'+src.map(function(s,j){return '<option value="'+j+'"'+(j==cur?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select></td></tr>'});
       h+='</table></div><button class="btn tc-dl" type="button" style="margin-top:10px">&#11015; Download hasil format Tactical</button>';
       box.innerHTML=h;
@@ -6383,7 +6385,7 @@ body.dark .kp-slide{background:#fff}
       });
     }
     inp.addEventListener('change',function(){var f=inp.files[0];if(!f)return;out.textContent='Membaca '+f.name+' ...';
-      readRows(f).then(function(r){data={name:f.name,sheet:r.sheet,rows:r.rows};render();}).catch(function(e){out.textContent='Gagal membaca file: '+e.message;});
+      readRows(f).then(function(r){data={name:f.name,sheet:r.sheet,rows:r.rows};if(k==='qc2')window.__tcDatin=isDatin();render();}).catch(function(e){out.textContent='Gagal membaca file: '+e.message;});
       inp.value='';});
   });
 })();
