@@ -6313,14 +6313,40 @@ body.dark .kp-slide{background:#fff}
     function render(){
       var hdr=data.rows[0]||[],body=data.rows.slice(1);
       var h='<div>&#9989; <b>'+esc(data.name)+'</b> terbaca: sheet <b>'+esc(data.sheet)+'</b>, '+body.length.toLocaleString('id-ID')+' baris, '+hdr.length+' kolom.</div>';
-      h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn tc-fit" type="button">&#9881; Sesuaikan Format</button><label class="btn ghost">&#128206; Template Tactical<input type="file" class="tc-tpl" accept=".xlsx,.xls,.csv,.txt" data-nogate hidden></label></div>';
-      h+=tplInfo()+'<div class="tc-map"></div>';
+      h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn tc-fit" type="button">&#9881; Sesuaikan Format</button><button class="btn ghost tc-chk" type="button">&#128269; Cek Format</button><label class="btn ghost">&#128206; Template Tactical<input type="file" class="tc-tpl" accept=".xlsx,.xls,.csv,.txt" data-nogate hidden></label></div>';
+      h+=tplInfo()+'<div class="tc-map"></div><div class="tc-check"></div>';
       h+='<div class="muted" style="margin-top:8px">Preview 5 baris pertama file sumber:</div><div class="tc-prev"><table><tr>'+hdr.map(function(c){return '<th>'+esc(c)+'</th>'}).join('')+'</tr>'+body.slice(0,5).map(function(x){return '<tr>'+hdr.map(function(_,i){return '<td>'+esc(show(x[i]))+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>';
       out.innerHTML=h;
       out.querySelector('.tc-tpl').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;readRows(f).then(function(r){var hd=(r.rows[0]||[]).map(function(x){return String(x).trim()}).filter(Boolean);if(!hd.length)throw new Error('header tidak ditemukan');localStorage.setItem(tplKey(k),JSON.stringify({name:f.name,headers:hd,map:{}}));render();}).catch(function(er){alertMsg('Gagal membaca template: '+er.message)});});
-      out.querySelector('.tc-fit').addEventListener('click',showMap);
+      out.querySelector('.tc-fit').addEventListener('click',showMap);out.querySelector('.tc-chk').addEventListener('click',showCheck);
     }
     function alertMsg(m){var t=document.getElementById('toast');if(t){t.textContent=m;t.classList.add('on');setTimeout(function(){t.classList.remove('on')},3500)}}
+    function defIdx(t){var src=(data.rows[0]||[]).map(function(x){return String(x)});return t.headers.map(function(th){var want=t.src&&t.src[th]!=null?t.src[th]:th;return t.map&&t.map[th]!=null?t.map[th]:(want===''?-1:src.findIndex(function(s){return norm(s)===norm(want)}))})}
+    function getIdx(t){var sel=out.querySelectorAll('.tc-map select');return sel.length?[].map.call(sel,function(x){return +x.value}):defIdx(t)}
+    function build(t,idx){
+        var dset=t.dates||[],nset=t.nums||[];
+        function conv(th,v){if(v==null||v==='')return '';if(v instanceof Date)v=fmtD(v);var sv=String(v).trim();
+          if(dset.indexOf(th)>=0){var m=sv.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);if(m)return {t:'n',v:(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))/864e5)+25569,z:'yyyy-mm-dd hh:mm:ss'};}
+          if(nset.indexOf(th)>=0&&/^\d{1,15}$/.test(sv))return +sv;return v}
+        var aoa=[t.headers].concat(data.rows.slice(1).map(function(r){return idx.map(function(j,i){return j<0?'':conv(t.headers[i],r[j])})}));
+        return aoa;}
+    function doDownload(t){
+        var aoa=build(t,getIdx(t));
+        var ws=XLSX.utils.aoa_to_sheet(aoa);
+        for(var R=1;R<aoa.length;R++)for(var C=0;C<aoa[R].length;C++){var c=aoa[R][C];if(c&&typeof c==='object'&&c.t){var ad=XLSX.utils.encode_cell({r:R,c:C});ws[ad]={t:'n',v:c.v,z:c.z}}}
+        var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,t.sheet||'Upload');
+        var d=new Date(),ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+        XLSX.writeFile(wb,'UPLOAD_TACTICAL_'+label+'_'+ds+'.xlsx');
+    }
+    function showCheck(){
+      var box=out.querySelector('.tc-check'),t=getTpl(k);
+      if(!t){box.innerHTML='<div class="card" style="margin-top:10px;padding:12px">Upload dulu contoh file format Tactical '+label+' lewat tombol <b>Template Tactical</b>.</div>';return}
+      var aoa=build(t,getIdx(t)),n=aoa.length-1,N=Math.min(n,50);
+      function cv(c){return c&&typeof c==='object'&&c.t?fmtD(new Date(Math.round((c.v-25569)*864e5)+new Date().getTimezoneOffset()*6e4)):c}
+      var hh='<div style="margin-top:12px"><b>Cek format hasil</b> <span class="muted">('+n.toLocaleString('id-ID')+' baris, '+t.headers.length+' kolom'+(n>N?'; ditampilkan '+N+' baris pertama':'')+')</span> <button class="btn ghost tc-close" type="button" style="margin-left:8px;padding:4px 10px">Tutup</button></div>';
+      hh+='<div class="tc-prev" style="max-height:420px"><table><tr><th>#</th>'+aoa[0].map(function(c){return '<th>'+esc(c)+'</th>'}).join('')+'</tr>'+aoa.slice(1,N+1).map(function(r,i){return '<tr><td>'+(i+1)+'</td>'+r.map(function(c){return '<td>'+esc(cv(c))+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>';
+      hh+='<button class="btn tc-dl2" type="button" style="margin-top:10px">&#11015; Format sudah sesuai, download</button>';box.innerHTML=hh;box.querySelector('.tc-dl2').addEventListener('click',function(){doDownload(t)});box.querySelector('.tc-close').addEventListener('click',function(){box.innerHTML=''});
+    }
     function showMap(){
       var box=out.querySelector('.tc-map'),t=getTpl(k);
       if(!t){box.innerHTML='<div class="card" style="margin-top:10px;padding:12px">Upload dulu contoh file format Tactical '+label+' lewat tombol <b>Template Tactical</b>. Setelah itu kolom sumber akan dicocokkan otomatis ke kolom Tactical.</div>';return}
@@ -6332,17 +6358,7 @@ body.dark .kp-slide{background:#fff}
       box.innerHTML=h;
       box.querySelectorAll('select').forEach(function(s){s.addEventListener('change',function(){var tt=getTpl(k);tt.map=tt.map||{};tt.map[tt.headers[s.dataset.i]]=+s.value;saveMap(k,tt);})});
       box.querySelector('.tc-dl').addEventListener('click',function(){
-        var idx=[].map.call(box.querySelectorAll('select'),function(s){return +s.value});
-        var dset=t.dates||[],nset=t.nums||[];
-        function conv(th,v){if(v==null||v==='')return '';if(v instanceof Date)v=fmtD(v);var sv=String(v).trim();
-          if(dset.indexOf(th)>=0){var m=sv.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);if(m)return {t:'n',v:(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))/864e5)+25569,z:'yyyy-mm-dd hh:mm:ss'};}
-          if(nset.indexOf(th)>=0&&/^\d{1,15}$/.test(sv))return +sv;return v}
-        var aoa=[t.headers].concat(data.rows.slice(1).map(function(r){return idx.map(function(j,i){return j<0?'':conv(t.headers[i],r[j])})}));
-        var ws=XLSX.utils.aoa_to_sheet(aoa);
-        for(var R=1;R<aoa.length;R++)for(var C=0;C<aoa[R].length;C++){var c=aoa[R][C];if(c&&typeof c==='object'&&c.t){var ad=XLSX.utils.encode_cell({r:R,c:C});ws[ad]={t:'n',v:c.v,z:c.z}}}
-        var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,t.sheet||'Upload');
-        var d=new Date(),ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
-        XLSX.writeFile(wb,'UPLOAD_TACTICAL_'+label+'_'+ds+'.xlsx');
+        doDownload(t);
       });
     }
     inp.addEventListener('change',function(){var f=inp.files[0];if(!f)return;out.textContent='Membaca '+f.name+' ...';
