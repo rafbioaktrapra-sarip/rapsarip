@@ -4769,12 +4769,12 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       // kiri: ach + status
       var ok = ev.ach >= 100;
       box({ x: 0.12, y: 0.72, w: 1.85, h: 1.55, fill: { color: 'B5636E' } });
-      tx('Ach TTR FFG', { x: 0.12, y: 0.75, w: 1.85, h: 0.3, fontSize: 12, bold: true, color: 'FFFFFF', align: 'center' });
+      tx('Ach TTR FFG', { x: 0.12, y: 0.75, w: 1.85, h: 0.3, fontSize: 10, bold: true, color: 'FFFFFF', align: 'center' });
       box({ x: 0.27, y: 1.08, w: 1.55, h: 1.05, fill: { color: 'FFFFFF' } });
-      tx([{ text: f1(ev.ach) + '%', options: { fontSize: 24, bold: true, color: RED, breakLine: true } }, { text: '(Real ' + f2(ev.real) + '%)', options: { fontSize: 11, bold: true, color: RED } }], { x: 0.27, y: 1.1, w: 1.55, h: 1.0, align: 'center', valign: 'middle' });
+      tx([{ text: f1(ev.ach) + '%', options: { fontSize: 28, bold: true, color: RED, breakLine: true } }, { text: '(Real ' + f2(ev.real) + '%)', options: { fontSize: 10, bold: true, color: RED } }], { x: 0.27, y: 1.1, w: 1.55, h: 1.0, align: 'center', valign: 'middle' });
       box({ x: 0.12, y: 2.32, w: 1.85, h: 0.48, fill: { color: 'F6E3E5' } });
-      tx([{ text: ok ? 'ACHIEVE' : 'NOT ACHIEVE', options: { fontSize: 11, bold: true, color: ok ? '2E7D32' : 'C00000', breakLine: true } }, { text: 'Target ' + f1(ev.tgt) + '%', options: { fontSize: 10, bold: true, color: '262626' } }], { x: 0.12, y: 2.32, w: 1.85, h: 0.48, align: 'center', valign: 'middle' });
-      tx('Comply : ' + fN(ev.c) + '\nNot Comply : ' + fN(ev.nc) + '\nJumlah Tiket : ' + fN(ev.n), { x: 0.15, y: 2.85, w: 1.85, h: 0.6, fontSize: 9.5, color: '262626', valign: 'top' });
+      tx([{ text: ok ? 'ACHIEVE' : 'NOT ACHIEVE', options: { fontSize: 12, bold: true, color: ok ? '2E7D32' : 'C00000', breakLine: true } }, { text: 'Target ' + f1(ev.tgt) + '%', options: { fontSize: 10, bold: true, color: '262626' } }], { x: 0.12, y: 2.32, w: 1.85, h: 0.48, align: 'center', valign: 'middle' });
+      tx('Comply : ' + fN(ev.c) + '\nNot Comply : ' + fN(ev.nc) + '\nJumlah Tiket : ' + fN(ev.n), { x: 0.15, y: 2.85, w: 1.9, h: 0.65, fontSize: 11, color: '262626', valign: 'top' });
       // grafik nasional
       box({ x: 2.05, y: 0.72, w: 3.1, h: 2.72, fill: { color: 'FFFFFF' }, line: { color: 'D9D9D9', width: 1 } });
       tx('TTR FFG Nasional', { x: 2.05, y: 0.76, w: 3.1, h: 0.25, fontSize: 9, bold: true, color: '262626', align: 'center' });
@@ -4782,20 +4782,20 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       s.addChart(P.ChartType.line, [ser('Ach', 'ach'), ser('Realisasi', 'real'), ser('Target', 'tgt')], { x: 2.1, y: 1.0, w: 3.0, h: 2.4, chartColors: ['548235', '9C0006', 'A6A6A6'], lineSize: 2.5, lineSmooth: true, lineDataSymbol: 'circle', lineDataSymbolSize: 6,
         showValue: true, dataLabelFormatCode: '0.0', dataLabelFontSize: 6.5, dataLabelFontBold: true, dataLabelPosition: 't', dataLabelColor: '262626', catAxisLabelFontSize: 6.5, valAxisHidden: true, valAxisMinVal: 50, valAxisMaxVal: 105, valGridLine: { style: 'none' }, showLegend: true, legendPos: 'b', legendFontSize: 7 });
       // growth
-      var gl = ev.gLabels.slice(-4), hd = { bold: true, color: 'FFFFFF', fill: { color: RED }, align: 'center', valign: 'middle' };
-      var G = [[{ text: 'Growth WoW TTR FFG', options: { colspan: gl.length + 3, bold: true, color: '262626', fill: { color: 'E7E6E6' }, align: 'center' } }], ['Area'].concat(gl, [ev.period, 'Growth']).map(function (t) { return { text: t, options: hd }; })];
+      var gl = ev.gLabels.slice(-4), hd = { bold: true, fontSize: 8, color: 'FFFFFF', fill: { color: RED }, align: 'center', valign: 'middle' };
+      var G = [[{ text: 'Growth WoW TTR FFG', options: { colspan: gl.length + 3, bold: true, fontSize: 10, color: '262626', fill: { color: 'E7E6E6' }, align: 'center' } }], ['Area'].concat(gl, [ev.period, 'Growth']).map(function (t) { return { text: t, options: hd }; })];
       ev.growth.forEach(function (r) { var tot = r.name === 'TOTAL', base = tot ? { bold: true, color: 'FFFFFF', fill: { color: RED } } : { color: '262626' };
-        G.push([{ text: r.name, options: Object.assign({ bold: true }, base) }].concat(r.hist.slice(-4).map(function (v) { return { text: v == null ? '' : f2(v) + '%', options: Object.assign({ align: 'center' }, base) }; }),
+        G.push([{ text: r.name, options: Object.assign({ bold: true, fontSize: 8 }, base) }].concat(r.hist.slice(-4).map(function (v) { return { text: v == null ? '' : f2(v) + '%', options: Object.assign({ align: 'center' }, base) }; }),
           [{ text: f2(r.cur) + '%', options: Object.assign({ align: 'center', bold: true }, base) }, { text: sg(r.g), options: Object.assign({ align: 'center', bold: true }, base, tot ? {} : { color: r.g == null ? '262626' : r.g >= 0 ? '2E7D32' : 'C00000' }) }])); });
       var gw = 5.03, fc = 1.35, ow = (gw - fc) / (gl.length + 2);
-      s.addTable(G, { x: 0.12, y: 3.55, w: gw, colW: [fc].concat(gl.map(function () { return ow; }), [ow, ow]), fontFace: F, fontSize: 8, rowH: 0.27, border: { type: 'none' }, margin: 0.03 });
+      s.addTable(G, { x: 0.12, y: 3.55, w: gw, colW: [fc].concat(gl.map(function () { return ow; }), [ow, ow]), fontFace: F, fontSize: 7, rowH: 0.27, border: { type: 'none' }, margin: 0.03 });
       // top / bottom
-      var tb = function (x, ttl, arr, fill, col) { box({ x: x, y: 5.65, w: 2.45, h: 1.72, fill: { color: fill } }); tx(ttl, { x: x, y: 5.68, w: 2.45, h: 0.3, fontSize: 11, bold: true, color: col, align: 'center' });
+      var tb = function (x, ttl, arr, fill, col) { box({ x: x, y: 5.65, w: 2.45, h: 1.72, fill: { color: fill } }); tx(ttl, { x: x, y: 5.68, w: 2.45, h: 0.3, fontSize: 12, bold: true, color: col, align: 'center' });
         s.addTable(arr.map(function (b, i) { return [{ text: String(i + 1) }, { text: b.name }, { text: f2(b.ach) + '%', options: { align: 'right', bold: true } }]; }), { x: x + 0.08, y: 6.0, w: 2.3, colW: [0.25, 1.4, 0.65], fontFace: F, fontSize: 8, rowH: 0.24, border: { type: 'none' }, margin: 0.02, color: '262626' }); };
       tb(0.12, '5 TOP BRANCH', ev.top5, 'E2F0D9', '2E7D32'); tb(2.7, '5 BOTTOM BRANCH', ev.bot5, 'FBE5E6', 'C00000');
       // tengah: pie
-      box({ x: 5.27, y: 0.72, w: 1.9, h: 0.32, fill: { color: RED } }); tx('RCA TTR FFG NOT COMPLY', { x: 5.27, y: 0.72, w: 1.9, h: 0.32, fontSize: 9.5, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle' });
-      var pie = function (y, ttl, data, cols, lp) { if (!data.length) return; tx(ttl, { x: 5.27, y: y, w: 2.2, h: 0.22, fontSize: 8.5, bold: true, color: RED });
+      box({ x: 5.22, y: 0.72, w: 2.12, h: 0.34, fill: { color: RED } }); tx('RCA TTR FFG NOT COMPLY', { x: 5.22, y: 0.72, w: 2.12, h: 0.34, fontSize: 12, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle' });
+      var pie = function (y, ttl, data, cols, lp) { if (!data.length) return; tx(ttl, { x: 5.22, y: y, w: 2.2, h: 0.24, fontSize: 11, fit: 'shrink', bold: true, color: RED });
         s.addChart(P.ChartType.pie, [{ name: ttl, labels: data.map(function (d) { return d[0]; }), values: data.map(function (d) { return d[1]; }) }], { x: 5.15, y: y + 0.2, w: 2.25, h: 1.5, chartColors: cols, showPercent: true, showValue: false, dataLabelFontSize: 7, dataLabelColor: '262626', showLegend: true, legendPos: lp || 'r', legendFontSize: 6 }); };
       pie(1.08, 'KOMPOSISI KENDALA', ev.pieK, ['7B1E24', 'BFBFBF', '2F5597', 'A6A6A6', 'D4A72C', '7F7F7F']);
       pie(2.82, 'JENIS GANGGUAN', ev.pieJ, ['7B1E24', 'D9D2C3', 'BFBFBF']);
@@ -4808,17 +4808,17 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
           T.push([{ text: n, options: Object.assign({ bold: !!tot }, base) }, { text: String(o.c), options: Object.assign({ align: 'center' }, base) }, { text: String(o.nc), options: Object.assign({ align: 'center' }, base) }, { text: f2(pctC(o)) + '%', options: Object.assign({ align: 'center' }, base) }]
             .concat(o.b.map(function (x, i) { return { text: String(x), options: Object.assign({ align: 'center' }, base, i === 4 && !b ? { fill: { color: 'F8D7DA' } } : {}) }; }), [{ text: String(o.n), options: Object.assign({ align: 'center' }, base) }])); };
         keys.forEach(function (k) { var o = M[k]; add(k, o); Z.n += o.n; Z.c += o.c; Z.nc += o.nc; o.b.forEach(function (x, i) { Z.b[i] += x; }); }); if (tot) add('Total', Z, true);
-        s.addTable(T, { x: 7.45, y: y, w: 5.75, colW: [1.37, 0.5, 0.55, 0.55, 0.4, 0.45, 0.48, 0.48, 0.5, 0.47], fontFace: F, fontSize: 6.5, rowH: 0.165, border: { type: 'solid', pt: 0.4, color: 'E3E3E3' }, margin: 0.02 }); };
+        s.addTable(T, { x: 7.45, y: y, w: 5.75, colW: [1.28, 0.5, 0.66, 0.55, 0.4, 0.45, 0.48, 0.48, 0.48, 0.47], fontFace: F, fontSize: 7, rowH: 0.165, border: { type: 'solid', pt: 0.4, color: 'E3E3E3' }, margin: 0.02 }); };
       prof(1.18, 'AREA', ev.areas, ev.area, true);
       prof(2.25, 'REGION', ev.regs.slice(0, 14), ev.reg, false);
       // insight + action plan
       box({ x: 7.42, y: 4.85, w: 2.5, h: 2.55, fill: { color: 'FBE5E6' } });
-      tx('INSIGHT', { x: 7.47, y: 4.6, w: 2.0, h: 0.32, fontSize: 14, bold: true, color: RED });
+      tx('INSIGHT', { x: 7.47, y: 4.58, w: 2.0, h: 0.34, fontSize: 16, bold: true, color: RED });
       tx(insOf(ev).split(/\n/).filter(function (l) { return l.trim(); }).map(function (l) { return { text: l.trim(), options: { bullet: { indent: 9 }, breakLine: true } }; }), { x: 7.47, y: 4.92, w: 2.4, h: 2.42, fontSize: 7, color: '262626', valign: 'top', paraSpaceAfter: 2 });
-      box({ x: 10.0, y: 4.75, w: 3.2, h: 0.32, fill: { color: RED } }); tx('ACTION PLAN', { x: 10.0, y: 4.75, w: 3.2, h: 0.32, fontSize: 13, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle' });
+      box({ x: 10.0, y: 4.75, w: 3.2, h: 0.32, fill: { color: RED } }); tx('ACTION PLAN', { x: 10.0, y: 4.75, w: 3.2, h: 0.32, fontSize: 12, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle' });
       apOf(ev).forEach(function (t, i) { var y = 5.12 + i * 0.42; s.addShape(P.ShapeType.ellipse, { x: 10.03, y: y + 0.04, w: 0.22, h: 0.22, fill: { color: DK } }); tx(String(i + 1), { x: 10.03, y: y + 0.04, w: 0.22, h: 0.22, fontSize: 8, bold: true, color: 'FFFFFF', align: 'center', valign: 'middle', margin: 0 });
-        tx(t, { x: 10.3, y: y, w: 2.9, h: 0.38, fontSize: 7.5, color: '262626', valign: 'middle' }); });
-      tx(progTxt(ev), { x: 10.0, y: 6.85, w: 3.2, h: 0.5, fontSize: 7.5, bold: true, color: DK, valign: 'top' });
+        tx(t, { x: 10.3, y: y, w: 2.9, h: 0.38, fontSize: 7, color: '262626', valign: 'middle' }); });
+      tx(progTxt(ev), { x: 10.0, y: 6.85, w: 3.2, h: 0.5, fontSize: 7, bold: true, color: DK, valign: 'top' });
       P.writeFile({ fileName: 'Performansi_KPI_TTR_FFG_HSI_' + String(ev.period).replace(/\W+/g, '_') + '.pptx' }).then(function (n) { toast('PPT dibuat: ' + n); });
     } catch (e) { console.error(e); toast('Gagal membuat PPT: ' + e.message, true); }
   }
