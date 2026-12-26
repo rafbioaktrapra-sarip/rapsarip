@@ -4682,15 +4682,15 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       '<details class="card" id="ttEd"' + (S.eOpen ? ' open' : '') + '><summary><b>Isi / ubah data grafik dan Growth WoW</b> <span class="muted">Riwayat periode sebelumnya. Periode berjalan dan PROG dihitung otomatis dari detail.</span></summary>' +
       '<h3 style="margin:10px 0 4px">Grafik TTR FFG Nasional</h3><div class="scroll"><table class="tbl sm"><thead><tr><th>Periode</th><th>Real %</th><th>Target %</th><th>Ach % (otomatis)</th><th></th></tr></thead><tbody>' + tr +
       '<tr class="muted"><td>' + esc(ev.period) + '</td><td>' + f2(ev.real) + '</td><td>' + f1(ev.tgt) + '</td><td><b>' + f2(ev.ach) + '</b></td><td>auto</td></tr></tbody></table></div><button class="btn ghost" id="ttTAdd" type="button" style="margin-top:6px">+ Tambah periode</button>' +
-      '<h3 style="margin:14px 0 4px">Growth WoW TTR FFG (Ach % per area)</h3><div class="scroll"><table class="tbl sm"><thead>' + gh + '</thead><tbody>' + gr + '</tbody></table></div><button class="btn ghost" id="ttGAdd" type="button" style="margin-top:6px">+ Tambah periode</button>' +
-      '<p class="muted">Growth = Ach ' + esc(ev.period) + ' dikurangi Ach periode terakhir di tabel ini. Tombol "Simpan ' + esc(ev.period) + ' ke riwayat" mengisi kedua tabel otomatis.</p></details>';
+      '<h3 style="margin:14px 0 4px">Growth WoW TTR FFG (Ach % per area)</h3><div class="scroll"><table class="tbl sm"><thead>' + gh + '</thead><tbody>' + gr + '</tbody></table></div><div class="kp-row" style="margin-top:6px"><button class="btn ghost" id="ttGAdd" type="button">+ Tambah periode</button><label class="btn ghost" style="cursor:pointer">&#128229; Impor tabel riwayat (Excel/CSV)<input type="file" class="ttImpX" accept=".xlsx,.xls,.csv,.txt" hidden data-nogate="1"></label></div>' +
+      '<p class="muted">Format file impor: kolom Area lalu kolom periode (Okt, Nov, W1 Des, ...), baris SUMATERA, JABODETABEK JABAR, JAWA BALI, PAMASUKA, TOTAL. Growth = Ach ' + esc(ev.period) + ' dikurangi Ach periode terakhir di tabel ini. Tombol "Simpan ' + esc(ev.period) + ' ke riwayat" mengisi kedua tabel otomatis.</p></details>';
   }
   function bind(ev) {
     var on = function (id, f) { var e = $(id); if (e) e.onclick = f; };
     var ch = function (id, f) { var e = $(id); if (e) e.onchange = function () { f(e); save(); render(); }; };
     ch('ttPer', function (e) { S.period = e.value.trim(); }); ch('ttTgt', function (e) { S.tgt = num(e.value); }); ch('ttCol', function (e) { S.col = e.value || null; });
     ch('ttThr', function (e) { S.thr = num(e.value); }); ch('ttProg', function (e) { S.prog = e.checked; }); ch('ttIns', function (e) { S.ins = e.value; });
-    var im = $('ttImp'); if (im) im.onchange = function () { importTable(im.files[0]); im.value = ''; };
+    document.querySelectorAll('#ttImp,.ttImpX').forEach(function (im) { im.onchange = function () { importTable(im.files[0]); im.value = ''; }; });
     on('ttInsR', function () { S.ins = ''; save(); render(); }); on('ttPpt', buildPPT);
     on('ttSave', function () { var U = String(ev.period).toUpperCase(), i = S.trend.findIndex(function (t) { return String(t.l).toUpperCase() === U; }), row = { l: ev.period, real: ev.real, tgt: S.tgt != null ? S.tgt : null };
       if (i >= 0) S.trend[i] = row; else S.trend.push(row);
