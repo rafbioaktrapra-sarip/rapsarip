@@ -1319,6 +1319,27 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     } catch (e) { console.error(e); st.textContent = 'Gagal impor: ' + e.message; toast('Gagal impor PPT: ' + e.message, true); }
   }
 
+  // tabel riwayat Real PS PI: kolom pertama Area (AREA 1-4, TOTAL), kolom berikutnya periode (Agt, Sep, ..., W1 Des)
+  async function importTable(file) {
+    var st = $('ppImpSt');
+    try {
+      var wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' }), aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+      var hi = aoa.findIndex(function (r) { return /^(AREA|REG|REGIONAL)$/i.test(String(r[0]).trim()); }); if (hi < 0) throw new Error('Baris judul (kolom pertama "Area") tidak ditemukan');
+      var hd = aoa[hi], pv = function (v) { if (v == null || v === '') return null; if (typeof v === 'number') return v <= 2 ? +(v * 100).toFixed(2) : +v.toFixed(2); v = String(v).replace('%', '').replace(',', '.').trim(); return v === '' || isNaN(+v) ? null : +v; };
+      var rows = aoa.slice(hi + 1).map(function (r) { var n = String(r[0]).trim().toUpperCase(), m = /(\d)/.exec(n); return { k: /TOTAL|NAS/.test(n) ? 'TOTAL' : m ? 'AREA ' + m[1] : null, r: r }; }).filter(function (x) { return x.k; });
+      var nW = 0, nM = 0;
+      hd.forEach(function (h, j) { if (!j) return; var l = String(h).trim(); if (!l || /GROWTH|GWTH/i.test(l)) return;
+        var wk = { l: l.replace(/\b(DES|NOV|OKT|SEP|AGT|JUL)\b/i, function (x) { return x.charAt(0).toUpperCase() + x.slice(1).toLowerCase(); }), a: {}, t: null };
+        rows.forEach(function (x) { var v = pv(x.r[j]); if (x.k === 'TOTAL') wk.t = v; else wk.a[x.k] = v; });
+        if (wk.t == null && !Object.keys(wk.a).length) return;
+        var k = H.weekly.findIndex(function (w) { return String(w.l).toUpperCase() === wk.l.toUpperCase(); }); if (k >= 0) H.weekly[k] = wk; else H.weekly.push(wk); nW++;
+        if (!/^(W\d|FM)/i.test(l) && wk.t != null) { var ml = l.toUpperCase().replace('AUG', 'AGT'), mi = H.monthly.findIndex(function (m) { return m.l === ml; }), mv = { l: ml, pi: null, ps: null, real: wk.t };
+          if (mi >= 0) H.monthly[mi] = Object.assign(H.monthly[mi], { pi: null, ps: null, real: wk.t }); else H.monthly.push(mv); nM++; } });
+      save(); renderHist(); if (EV) render();
+      st.textContent = 'Diimpor dari ' + file.name + ': ' + nW + ' periode per area, ' + nM + ' bulan.'; toast('Riwayat PS PI diimpor: ' + nW + ' periode');
+    } catch (e) { st.textContent = 'Gagal impor: ' + e.message; toast('Gagal impor: ' + e.message, true); }
+  }
+
   /* ---------- upload ---------- */
   var BUL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   async function upload(file) {
@@ -1357,6 +1378,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
       save(); renderHist(); if (EV) render(); });
     $('ppImp').addEventListener('change', function () { var f = $('ppImp').files[0]; $('ppImp').value = ''; if (f) importPPT(f); });
     $('ppImpBtn').addEventListener('click', function () { $('ppImp').click(); });
+    $('ppImpT').addEventListener('change', function () { var f = $('ppImpT').files[0]; $('ppImpT').value = ''; if (f) importTable(f); });
     renderHist();
   }
   window.__pspi = { get: function () { return EV; } };
@@ -2021,7 +2043,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <div class="od-btns" style="margin-top:14px"><button class="btn big" id="ppPvBtn" type="button">&#128065; Preview &amp; edit slide</button><button class="btn big ghost" id="ppPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="ppSave" type="button">&#128190; Simpan periode ini ke riwayat</button><button class="btn ghost" id="ppReset" type="button">&#8635; Kembalikan teks otomatis</button></div>
 </div>
 <details class="pp-hist" id="ppHist"><summary>Riwayat untuk grafik & tabel tren (bisa diedit)</summary>
-<div class="pp-imp"><button class="btn ghost sm" id="ppImpBtn" type="button">&#128229; Impor riwayat dari PPT lama</button><input type="file" id="ppImp" accept=".pptx" data-nogate hidden><span class="muted" id="ppImpSt">Upload PPT Evaluasi PS–PI minggu lalu untuk mengisi riwayat bulanan, mingguan per area, dan nilai branch.</span></div>
+<div class="pp-imp"><button class="btn ghost sm" id="ppImpBtn" type="button">&#128229; Impor riwayat dari PPT lama</button><input type="file" id="ppImp" accept=".pptx" data-nogate hidden><label class="btn ghost sm" style="cursor:pointer">&#128229; Impor tabel riwayat (Excel/CSV)<input type="file" id="ppImpT" accept=".xlsx,.xls,.csv,.txt" data-nogate hidden></label><span class="muted" id="ppImpSt">Upload PPT Evaluasi PS–PI minggu lalu untuk mengisi riwayat bulanan, mingguan per area, dan nilai branch.</span></div>
 <div class="pp-grid"><div><div class="od-tl">Bulanan (grafik PS PI & Ach)</div><div id="ppHistM"></div><button class="btn ghost sm" id="ppAddM" type="button">+ Tambah bulan</button></div>
 <div><div class="od-tl">Mingguan per Area (Real %)</div><div id="ppHistW"></div><button class="btn ghost sm" id="ppAddW" type="button">+ Tambah periode</button></div></div>
 <button class="btn ghost sm" id="ppHistReset" type="button" style="margin-top:10px">Kembalikan ke data awal</button></details>
