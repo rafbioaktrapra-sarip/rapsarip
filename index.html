@@ -6291,23 +6291,52 @@ body.dark .kp-slide{background:#fff}
 <script id="upload-tactical">
 (function(){
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function norm(s){return String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'')}
   function readRows(file){return file.arrayBuffer().then(function(buf){
     var name=file.name.toLowerCase(),wb;
-    if(/\.(txt|csv)$/.test(name)){var txt=new TextDecoder().decode(new Uint8Array(buf));var first=txt.split(/\r?\n/)[0]||'';var sep=first.indexOf('|')>=0?'|':(first.split(';').length>first.split(',').length?';':',');wb=XLSX.read(txt,{type:'string',FS:sep,raw:true});}
+    if(/\.(txt|csv)$/.test(name)){var txt=new TextDecoder().decode(new Uint8Array(buf));var first=txt.split(/\r?\n/)[0]||'';var sep=first.indexOf('|')>=0?'|':(first.indexOf('\t')>=0?'\t':(first.split(';').length>first.split(',').length?';':','));wb=XLSX.read(txt,{type:'string',FS:sep,raw:true});}
     else wb=XLSX.read(buf,{type:'array',cellDates:true});
     var best=null;wb.SheetNames.forEach(function(n){var r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:false});if(!best||r.length>best.rows.length)best={sheet:n,rows:r};});
+    best.rows=best.rows.filter(function(x){return x.some(function(v){return String(v).trim()!==''})});
     return best;});}
+  function tplKey(k){return 'tacticalTpl.'+k}
+  function getTpl(k){try{return JSON.parse(localStorage.getItem(tplKey(k))||'null')}catch(e){return null}}
   document.querySelectorAll('#mod-tc .tc-card').forEach(function(card){
+    var k=card.dataset.k,label=k==='ps'?'PS':'QC2';
     var inp=card.querySelector('input[type=file]'),out=card.querySelector('.tc-out');
+    var data=null;
+    function tplInfo(){var t=getTpl(k);return t?'<div class="muted" style="margin-top:6px">Template Tactical '+label+': <b>'+esc(t.name)+'</b> ('+t.headers.length+' kolom)</div>':'<div class="muted" style="margin-top:6px">&#9888; Template format Tactical '+label+' belum ada. Upload contoh file Tactical lewat tombol <b>Template Tactical</b>.</div>'}
+    function render(){
+      var hdr=data.rows[0]||[],body=data.rows.slice(1);
+      var h='<div>&#9989; <b>'+esc(data.name)+'</b> terbaca: sheet <b>'+esc(data.sheet)+'</b>, '+body.length.toLocaleString('id-ID')+' baris, '+hdr.length+' kolom.</div>';
+      h+='<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px"><button class="btn tc-fit" type="button">&#9881; Sesuaikan Format</button><label class="btn ghost">&#128206; Template Tactical<input type="file" class="tc-tpl" accept=".xlsx,.xls,.csv,.txt" data-nogate hidden></label></div>';
+      h+=tplInfo()+'<div class="tc-map"></div>';
+      h+='<div class="muted" style="margin-top:8px">Preview 5 baris pertama file sumber:</div><div class="tc-prev"><table><tr>'+hdr.map(function(c){return '<th>'+esc(c)+'</th>'}).join('')+'</tr>'+body.slice(0,5).map(function(x){return '<tr>'+hdr.map(function(_,i){return '<td>'+esc(x[i])+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>';
+      out.innerHTML=h;
+      out.querySelector('.tc-tpl').addEventListener('change',function(e){var f=e.target.files[0];if(!f)return;readRows(f).then(function(r){var hd=(r.rows[0]||[]).map(function(x){return String(x).trim()}).filter(Boolean);if(!hd.length)throw new Error('header tidak ditemukan');localStorage.setItem(tplKey(k),JSON.stringify({name:f.name,headers:hd,map:{}}));render();}).catch(function(er){alertMsg('Gagal membaca template: '+er.message)});});
+      out.querySelector('.tc-fit').addEventListener('click',showMap);
+    }
+    function alertMsg(m){var t=document.getElementById('toast');if(t){t.textContent=m;t.classList.add('on');setTimeout(function(){t.classList.remove('on')},3500)}}
+    function showMap(){
+      var box=out.querySelector('.tc-map'),t=getTpl(k);
+      if(!t){box.innerHTML='<div class="card" style="margin-top:10px;padding:12px">Upload dulu contoh file format Tactical '+label+' lewat tombol <b>Template Tactical</b>. Setelah itu kolom sumber akan dicocokkan otomatis ke kolom Tactical.</div>';return}
+      var src=(data.rows[0]||[]).map(function(x){return String(x)});
+      var h='<div style="margin-top:12px"><b>Pemetaan kolom</b> <span class="muted">(kolom Tactical &larr; kolom file sumber, cocok otomatis dari nama; bisa diubah)</span></div><div class="tc-prev"><table><tr><th>Kolom Tactical</th><th>Ambil dari kolom sumber</th></tr>';
+      t.headers.forEach(function(th,i){var cur=t.map&&t.map[th]!=null?t.map[th]:src.findIndex(function(s){return norm(s)===norm(th)});
+        h+='<tr><td>'+esc(th)+'</td><td><select data-i="'+i+'"><option value="-1">(kosong)</option>'+src.map(function(s,j){return '<option value="'+j+'"'+(j==cur?' selected':'')+'>'+esc(s)+'</option>'}).join('')+'</select></td></tr>'});
+      h+='</table></div><button class="btn tc-dl" type="button" style="margin-top:10px">&#11015; Download hasil format Tactical</button>';
+      box.innerHTML=h;
+      box.querySelectorAll('select').forEach(function(s){s.addEventListener('change',function(){var tt=getTpl(k);tt.map=tt.map||{};tt.map[tt.headers[s.dataset.i]]=+s.value;localStorage.setItem(tplKey(k),JSON.stringify(tt));})});
+      box.querySelector('.tc-dl').addEventListener('click',function(){
+        var idx=[].map.call(box.querySelectorAll('select'),function(s){return +s.value});
+        var aoa=[t.headers].concat(data.rows.slice(1).map(function(r){return idx.map(function(j){return j<0?'':r[j]})}));
+        var wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),'Upload');
+        var d=new Date(),ds=d.getFullYear()+String(d.getMonth()+1).padStart(2,'0')+String(d.getDate()).padStart(2,'0');
+        XLSX.writeFile(wb,'UPLOAD_TACTICAL_'+label+'_'+ds+'.xlsx');
+      });
+    }
     inp.addEventListener('change',function(){var f=inp.files[0];if(!f)return;out.textContent='Membaca '+f.name+' ...';
-      readRows(f).then(function(r){
-        var rows=r.rows.filter(function(x){return x.some(function(v){return String(v).trim()!==''})});
-        var hdr=rows[0]||[],body=rows.slice(1);
-        var h='<div>&#9989; <b>'+esc(f.name)+'</b> terbaca: sheet <b>'+esc(r.sheet)+'</b>, '+body.length.toLocaleString('id-ID')+' baris, '+hdr.length+' kolom.</div>';
-        h+='<div class="muted" style="margin-top:4px">Format upload TacticalPro belum diatur, jadi file hasil konversi belum bisa didownload. Preview 5 baris pertama:</div>';
-        h+='<div class="tc-prev"><table><tr>'+hdr.map(function(c){return '<th>'+esc(c)+'</th>'}).join('')+'</tr>'+body.slice(0,5).map(function(x){return '<tr>'+hdr.map(function(_,i){return '<td>'+esc(x[i])+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>';
-        out.innerHTML=h;
-      }).catch(function(e){out.textContent='Gagal membaca file: '+e.message;});
+      readRows(f).then(function(r){data={name:f.name,sheet:r.sheet,rows:r.rows};render();}).catch(function(e){out.textContent='Gagal membaca file: '+e.message;});
       inp.value='';});
   });
 })();
