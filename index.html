@@ -6298,6 +6298,8 @@ body.dark .kp-slide{background:#fff}
   function norm(s){return String(s||'').toUpperCase().replace(/^\s*V_/,'').replace(/[^A-Z0-9]/g,'')}
   function readRows(file){return file.arrayBuffer().then(function(buf){
     var name=file.name.toLowerCase(),wb;
+    var head=new TextDecoder().decode(new Uint8Array(buf.slice(0,2048))).toLowerCase();
+    if(/<table|<style|<html|<tr/.test(head)){var doc=new DOMParser().parseFromString(new TextDecoder().decode(new Uint8Array(buf)),'text/html');var trs=doc.querySelectorAll('tr');var rr=[].map.call(trs,function(tr){return [].map.call(tr.querySelectorAll('th,td'),function(c){return c.textContent.trim()})});rr=rr.filter(function(x){return x.some(function(v){return v!==''})});return {sheet:'HTML',rows:rr};}
     if(/\.(txt|csv)$/.test(name)){var txt=new TextDecoder().decode(new Uint8Array(buf));var first=txt.split(/\r?\n/)[0]||'';var sep=first.indexOf('|')>=0?'|':(first.indexOf('\t')>=0?'\t':(first.split(';').length>first.split(',').length?';':','));wb=XLSX.read(txt,{type:'string',FS:sep,raw:true});}
     else wb=XLSX.read(buf,{type:'array',cellDates:true});
     var best=null;wb.SheetNames.forEach(function(n){var r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true});if(!best||r.length>best.rows.length)best={sheet:n,rows:r};});
