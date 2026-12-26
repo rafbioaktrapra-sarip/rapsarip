@@ -773,9 +773,9 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
       N.realDetail = N.real; tgt = pb.tgt || tgt; N.ach = N.real / tgt * 100;
       br.forEach(function (b) { b.realDetail = b.real; });
     }
-    var b5 = br.slice(0, 5), prevFM = prevFmLabel(cur);
+    var b5 = br.slice(0, 5), prevFM = prevWkLabel(cur) || prevFmLabel(cur), brPrev = brOf(prevFM);
     b5.forEach(function (b) {
-      b.prev = prevFM && H.branch[prevFM] ? H.branch[prevFM][key(b.name)] : null;
+      b.prev = brPrev ? brPrev[key(b.name)] : null;
       var sal = b.rows.filter(function (r) { return r.g === 'SALDO'; }), f = b.rows.filter(function (r) { return r.g === 'FO'; });
       b.salSto = cnt(sal, function (r) { return r.sto; }); b.foSto = cnt(f, function (r) { return r.sto; }); b.foSub = cnt(f, function (r) { return r.sub || null; });
       b.subPel = cnt(f.filter(function (r) { return r.kk === 'PEL'; }), function (r) { return r.sub || null; }); b.subTek = cnt(f.filter(function (r) { return r.kk === 'TEK'; }), function (r) { return r.sub || null; });
@@ -802,6 +802,9 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     return { file: d.file, at: d.at, tot: tot, area: area, br: br, tgt: tg ? Math.round(tg * 100) / 100 : null };
   }
   function prevFmLabel(cur) { var ks = Object.keys(H.branch || {}).filter(function (k) { return /^FM/i.test(k) && k !== cur; }); return ks.length ? ks[ks.length - 1] : null; }
+  // pembanding tabel branch: minggu sebelum periode berjalan (urutan tabel Mingguan), mis. W3 Des dibanding W2 Des
+  function prevWkLabel(cur) { var U = String(cur).toUpperCase(), L = H.weekly.map(function (w) { return String(w.l); }), i = L.findIndex(function (l) { return l.toUpperCase() === U; }); var p = i > 0 ? L[i - 1] : L.filter(function (l) { return l.toUpperCase() !== U; }).slice(-1)[0]; return p || null; }
+  function brOf(l) { if (!l || !H.branch) return null; var U = String(l).toUpperCase(), k = Object.keys(H.branch).filter(function (x) { return x.toUpperCase() === U; })[0]; return k ? H.branch[k] : null; }
   function weeklyPrev(cur) { return H.weekly.filter(function (w) { return w.l !== cur; }).slice(-5); }
   function monthsPrev() { return H.monthly.slice(-6); }
 
@@ -875,8 +878,9 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     $('ppArea').innerHTML = '<table class="tbl sm"><thead><tr><th>Area</th>' + wk.map(function (w) { return '<th>' + esc(w.l) + '</th>'; }).join('') + '<th>' + esc(E.cur) + '</th></tr></thead><tbody>' +
       AREAS.map(function (a) { return '<tr><td>' + a + '</td>' + wk.map(function (w) { return '<td>' + f2(w.a[a]) + '</td>'; }).join('') + '<td><b>' + f2(E.area[a].real) + '</b></td></tr>'; }).join('') +
       '<tr class="tot"><td>Total</td>' + wk.map(function (w) { return '<td>' + f2(w.t) + '</td>'; }).join('') + '<td><b>' + f2(N.real) + '</b></td></tr></tbody></table>';
-    $('ppBot').innerHTML = '<table class="tbl sm"><thead><tr><th>Branch</th><th>PI</th><th>PS</th><th>Saldo PI</th><th>FO</th><th>' + esc(E.prevFM || 'FM lalu') + '</th><th>' + esc(E.cur) + '</th></tr></thead><tbody>' +
-      E.b5.map(function (b) { return '<tr><td>' + esc(b.name) + '</td><td>' + b.pi + '</td><td>' + b.ps + '</td><td>' + b.saldo + '</td><td>' + b.fo + '</td><td>' + f1(b.prev) + '</td><td><b>' + f2(b.real) + '%</b></td></tr>'; }).join('') + '</tbody></table>';
+    $('ppBot').innerHTML = '<table class="tbl sm"><thead><tr><th>Branch</th><th>PI</th><th>PS</th><th>Saldo PI</th><th>FO</th><th>' + esc(E.prevFM || 'Minggu lalu') + '</th><th>' + esc(E.cur) + '</th></tr></thead><tbody>' +
+      E.b5.map(function (b) { return '<tr><td>' + esc(b.name) + '</td><td>' + b.pi + '</td><td>' + b.ps + '</td><td>' + b.saldo + '</td><td>' + b.fo + '</td><td><input class="pp-bprev" data-bk="' + esc(key(b.name)) + '" value="' + (b.prev == null ? '' : f1(b.prev)) + '" placeholder="isi" style="width:64px"></td><td><b>' + f2(b.real) + '%</b></td></tr>'; }).join('') + '</tbody></table>' + (E.prevFM ? '<div class="muted" style="font-size:12px;margin-top:4px">Pembanding = ' + esc(E.prevFM) + ' (baris sebelum periode berjalan di tabel Mingguan). Nilai branch ' + esc(E.prevFM) + ' terisi otomatis kalau periode itu pernah disimpan atau diimpor dari PPT; kalau kosong, ketik langsung di kolom ini.</div>' : '');
+    document.querySelectorAll('#ppBot .pp-bprev').forEach(function (inp) { inp.onchange = function () { if (!E.prevFM) return; var U = E.prevFM.toUpperCase(), k = Object.keys(H.branch || {}).filter(function (x) { return x.toUpperCase() === U; })[0] || E.prevFM; H.branch = H.branch || {}; H.branch[k] = H.branch[k] || {}; H.branch[k][inp.dataset.bk] = numOrNull(inp.value); save(); TX = null; render(); }; });
     var tx = $('ppTexts'); tx.innerHTML = '';
     var add = function (lab, k, i, rows) { var w = document.createElement('label'); w.className = 'pp-tx'; w.innerHTML = '<span>' + esc(lab) + '</span>'; var t = document.createElement('textarea'); t.rows = rows || 3; t.value = i == null ? TX[k] : TX[k][i]; t.addEventListener('input', function () { if (i == null) TX[k] = t.value; else TX[k][i] = t.value; dropPV(); }); w.appendChild(t); tx.appendChild(w); };
     add('Slide 1 · Insight (1 baris = 1 poin)', 's1i', null, 4); add('Slide 1 · Action plan (4 baris)', 's1a', null, 4);
@@ -978,7 +982,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
         AREAS.forEach(function (a, i) { if (ta.rows[i + 1]) row(d, ta.rows[i + 1], ['Area ' + a.slice(-1)].concat(wk.map(function (w) { return f2(w.a[a]); }), [f2(E.area[a].real)])); });
         if (ta.rows[5]) row(d, ta.rows[5], ['Total'].concat(wk.map(function (w) { return f2(w.t); }), [f2(N.real)])); }
       var tb = tRows(d, 'S1_TBOT');
-      if (tb) { row(d, tb.rows[0], ['Branch', (E.prevFM || 'FM LALU').toUpperCase(), curU, 'Growth']);
+      if (tb) { row(d, tb.rows[0], ['Branch', (E.prevFM || 'MINGGU LALU').toUpperCase(), curU, 'Growth']);
         E.b5.forEach(function (b, i) { var tr = tb.rows[i + 1]; if (!tr) return; var g = b.prev == null ? null : b.real - b.prev; row(d, tr, [b.name, f1(b.prev), f1(b.real), g == null ? '-' : (g < 0 ? '\u25BC ' : '\u25B2 ') + f1(g)], [null, null, null, { color: g == null ? null : g < 0 ? 'C00000' : '00A651' }]); }); }
       put('ppt/slides/slide1.xml', d);
       var ms = H.monthly.filter(function (m) { return m.pi && m.ps; }).slice(-5);
