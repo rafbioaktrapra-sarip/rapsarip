@@ -773,7 +773,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
       N.realDetail = N.real; tgt = pb.tgt || tgt; N.ach = N.real / tgt * 100;
       br.forEach(function (b) { b.realDetail = b.real; });
     }
-    var b5 = br.slice(0, 5), prevFM = prevWkLabel(cur) || prevFmLabel(cur), brPrev = brOf(prevFM);
+    var b5 = br.slice(0, 5), prevFM = wkMinus1(cur) || prevWkLabel(cur) || prevFmLabel(cur), brPrev = brOf(prevFM);
     b5.forEach(function (b) {
       b.prev = brPrev ? brPrev[key(b.name)] : null;
       var sal = b.rows.filter(function (r) { return r.g === 'SALDO'; }), f = b.rows.filter(function (r) { return r.g === 'FO'; });
@@ -804,6 +804,8 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
   function prevFmLabel(cur) { var ks = Object.keys(H.branch || {}).filter(function (k) { return /^FM/i.test(k) && k !== cur; }); return ks.length ? ks[ks.length - 1] : null; }
   // pembanding tabel branch: minggu sebelum periode berjalan (urutan tabel Mingguan), mis. W3 Des dibanding W2 Des
   function prevWkLabel(cur) { var U = String(cur).toUpperCase(), L = H.weekly.map(function (w) { return String(w.l); }), i = L.findIndex(function (l) { return l.toUpperCase() === U; }); var p = i > 0 ? L[i - 1] : L.filter(function (l) { return l.toUpperCase() !== U; }).slice(-1)[0]; return p || null; }
+  // W3 Des -> W2 Des langsung dari label periode (tidak bergantung isi tabel Mingguan)
+  function wkMinus1(cur) { var m = String(cur).trim().match(/^W\s*(\d+)\s+(.+)$/i); if (!m || +m[1] < 2) return null; var want = ('W' + (m[1] - 1) + ' ' + m[2]).toUpperCase(), L = H.weekly.map(function (w) { return String(w.l); }).concat(Object.keys(H.branch || {})); return L.filter(function (l) { return l.replace(/\s+/g, ' ').toUpperCase() === want; })[0] || ('W' + (m[1] - 1) + ' ' + m[2]); }
   function brOf(l) { if (!l || !H.branch) return null; var U = String(l).toUpperCase(), k = Object.keys(H.branch).filter(function (x) { return x.toUpperCase() === U; })[0]; return k ? H.branch[k] : null; }
   function weeklyPrev(cur) { return H.weekly.filter(function (w) { return w.l !== cur; }).slice(-5); }
   function monthsPrev() { return H.monthly.slice(-6); }
