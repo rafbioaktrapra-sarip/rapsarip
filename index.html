@@ -1346,6 +1346,34 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     } catch (e) { st.textContent = 'Gagal impor: ' + e.message; toast('Gagal impor: ' + e.message, true); }
   }
 
+  // Riwayat dari file Performansi Prabag periode sebelumnya: Real PS/PI per branch, area, total
+  function pbLabel(fn) { var M = { JAN: 'Jan', FEB: 'Feb', MAR: 'Mar', APR: 'Apr', MEI: 'Mei', MAY: 'Mei', JUN: 'Jun', JUL: 'Jul', AGT: 'Agt', AGU: 'Agt', AUG: 'Agt', SEP: 'Sep', OKT: 'Okt', OCT: 'Okt', NOV: 'Nov', DES: 'Des', DEC: 'Des' }, f = String(fn).replace(/\.[a-z]+$/i, '').toUpperCase(), m;
+    if ((m = /\bW\s*([1-5])[\s_\-]*(JAN|FEB|MAR|APR|MEI|MAY|JUN|JUL|AGT|AGU|AUG|SEP|OKT|OCT|NOV|DES|DEC)/.exec(f))) return 'W' + m[1] + ' ' + M[m[2]];
+    if ((m = /\bFM[\s_\-]*(JAN|FEB|MAR|APR|MEI|MAY|JUN|JUL|AGT|AGU|AUG|SEP|OKT|OCT|NOV|DES|DEC)/.exec(f))) return 'FM ' + M[m[1]].toUpperCase();
+    return null; }
+  async function importPbHist(files) {
+    var st = $('ppImpSt'), done = [], fail = [];
+    for (var fi = 0; fi < files.length; fi++) { var file = files[fi];
+      try {
+        var lab = pbLabel(file.name) || ($('ppPbHL').value.trim()) || (files.length === 1 ? wkMinus1($('ppLabel').value.trim()) : null);
+        if (!lab) throw new Error('label periode tidak terbaca dari nama file; isi kolom Label');
+        var res = await window.readXlsxSheets(file, function (names) { return [names[0]]; }, function () {});
+        var p = window.__prabag.parse(res.data[Object.keys(res.data)[0]] || []);
+        if (!p.groups || !p.groups.pspi) throw new Error('kolom PS/PI tidak ditemukan');
+        var wk = { l: lab, a: {}, t: null }, br = {}, nb = 0;
+        p.rows.forEach(function (r) { var v = r.vals.pspi; if (!v || v.Real == null) return; var x = +(+v.Real).toFixed(2);
+          if (r.level === 'total') wk.t = x; else if (r.level === 'area') { var m = /(\d)/.exec(r.name); if (m) wk.a['AREA ' + m[1]] = x; } else if (r.level === 'branch') { br[key(r.name)] = x; nb++; } });
+        H.branch = H.branch || {}; var bk = Object.keys(H.branch).filter(function (k) { return k.toUpperCase() === lab.toUpperCase(); })[0] || lab; H.branch[bk] = Object.assign(H.branch[bk] || {}, br);
+        if (wk.t != null || Object.keys(wk.a).length) { var k = H.weekly.findIndex(function (w) { return String(w.l).toUpperCase() === lab.toUpperCase(); }); if (k >= 0) H.weekly[k] = Object.assign(H.weekly[k], { a: wk.a, t: wk.t }); else H.weekly.push(wk); }
+        try { var PH = JSON.parse(localStorage.getItem('prabagHist.v1') || '{}'); PH[lab] = { file: file.name, at: new Date().toLocaleString('id-ID'), rows: p.rows.map(function (r) { return { name: r.name, level: r.level, area: r.area, region: r.region, vals: r.vals }; }) }; localStorage.setItem('prabagHist.v1', JSON.stringify(PH)); } catch (e) {}
+        done.push(lab + ' (' + nb + ' branch)');
+      } catch (e) { fail.push(file.name + ': ' + e.message); }
+    }
+    save(); renderHist(); TX = null; if (EV) render();
+    st.textContent = (done.length ? 'Riwayat Prabag tersimpan: ' + done.join(', ') + '.' : '') + (fail.length ? ' Gagal: ' + fail.join('; ') : '');
+    toast(done.length ? 'Riwayat Prabag tersimpan: ' + done.length + ' periode' : 'Gagal: ' + fail.join('; '), !done.length);
+  }
+
   /* ---------- upload ---------- */
   var BUL = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
   async function upload(file) {
@@ -1386,6 +1414,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     $('ppImp').addEventListener('change', function () { var f = $('ppImp').files[0]; $('ppImp').value = ''; if (f) importPPT(f); });
     $('ppImpBtn').addEventListener('click', function () { $('ppImp').click(); });
     $('ppImpT').addEventListener('change', function () { var f = $('ppImpT').files[0]; $('ppImpT').value = ''; if (f) importTable(f); });
+    $('ppPbH').addEventListener('change', function () { var f = Array.prototype.slice.call($('ppPbH').files); $('ppPbH').value = ''; if (f.length) importPbHist(f); });
     renderHist();
   }
   window.__pspi = { get: function () { return EV; } };
@@ -2050,7 +2079,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <div class="od-btns" style="margin-top:14px"><button class="btn big" id="ppPvBtn" type="button">&#128065; Preview &amp; edit slide</button><button class="btn big ghost" id="ppPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="ppSave" type="button">&#128190; Simpan periode ini ke riwayat</button><button class="btn ghost" id="ppReset" type="button">&#8635; Kembalikan teks otomatis</button></div>
 </div>
 <details class="pp-hist" id="ppHist"><summary>Riwayat untuk grafik & tabel tren (bisa diedit)</summary>
-<div class="pp-imp"><button class="btn ghost sm" id="ppImpBtn" type="button">&#128229; Impor riwayat dari PPT lama</button><input type="file" id="ppImp" accept=".pptx" data-nogate hidden><label class="btn ghost sm" style="cursor:pointer">&#128229; Impor tabel riwayat (Excel/CSV)<input type="file" id="ppImpT" accept=".xlsx,.xls,.csv,.txt" data-nogate hidden></label><span class="muted" id="ppImpSt">Upload PPT Evaluasi PS–PI minggu lalu untuk mengisi riwayat bulanan, mingguan per area, dan nilai branch.</span></div>
+<div class="pp-imp"><button class="btn ghost sm" id="ppImpBtn" type="button">&#128229; Impor riwayat dari PPT lama</button><input type="file" id="ppImp" accept=".pptx" data-nogate hidden><label class="btn ghost sm" style="cursor:pointer">&#128229; Impor tabel riwayat (Excel/CSV)<input type="file" id="ppImpT" accept=".xlsx,.xls,.csv,.txt" data-nogate hidden></label><label class="btn ghost sm" style="cursor:pointer" title="Upload file Performansi Prabag minggu/bulan sebelumnya. Label periode dibaca dari nama file (mis. W2 DES), kalau tidak ada pakai isian di sebelahnya.">&#128229; Upload Prabag periode lalu<input type="file" id="ppPbH" accept=".xlsx" multiple data-nogate hidden></label><input id="ppPbHL" placeholder="Label, mis. W2 Des" style="width:120px"><span class="muted" id="ppImpSt">Upload PPT Evaluasi PS–PI minggu lalu untuk mengisi riwayat bulanan, mingguan per area, dan nilai branch.</span></div>
 <div class="pp-grid"><div><div class="od-tl">Bulanan (grafik PS PI & Ach)</div><div id="ppHistM"></div><button class="btn ghost sm" id="ppAddM" type="button">+ Tambah bulan</button></div>
 <div><div class="od-tl">Mingguan per Area (Real %)</div><div id="ppHistW"></div><button class="btn ghost sm" id="ppAddW" type="button">+ Tambah periode</button></div></div>
 <button class="btn ghost sm" id="ppHistReset" type="button" style="margin-top:10px">Kembalikan ke data awal</button></details>
