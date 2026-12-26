@@ -5137,6 +5137,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
   function calIcon(c, x, y, s, col) { c.fillStyle = col; rr(c, x, y + s * 0.12, s, s * 0.88, s * 0.14); c.fill(); c.fillStyle = '#fff'; c.fillRect(x + s * 0.08, y + s * 0.36, s * 0.84, s * 0.04);
     for (var i = 0; i < 3; i++) for (var j = 0; j < 3; j++) { c.fillRect(x + s * (0.2 + i * 0.22), y + s * (0.46 + j * 0.15), s * 0.14, s * 0.1); }
     c.fillStyle = col; [0.28, 0.72].forEach(function (p) { rr(c, x + s * p - s * 0.05, y, s * 0.1, s * 0.24, s * 0.05); c.fill(); }); }
+  async function loadPoppins() { if (loadPoppins.ok) return; try { await Promise.all([['500', 'normal'], ['500', 'italic'], ['700', 'normal'], ['800', 'normal']].map(function (x) { return new FontFace('Poppins', 'url(fonts/poppins-latin-' + x[0] + '-' + x[1] + '.woff2)', { weight: x[0], style: x[1] }).load().then(function (f) { document.fonts.add(f); }); })); loadPoppins.ok = 1; } catch (e) { console.warn('Poppins gagal dimuat', e); } }
   function tilePng(kind, W, H, E) {
     var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var c = cv.getContext('2d'), FF = 'Poppins, "Segoe UI", Arial, sans-serif', K = ['wd', 'sat', 'sun'];
     c.fillStyle = '#FDFDFE'; rr(c, 6, 50, W - 12, H - 56, 26); c.fill(); c.strokeStyle = '#DCE6F6'; c.lineWidth = 3; c.stroke();
@@ -5149,7 +5150,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
       c.fillStyle = BG[k]; rr(c, x, cy, cw, ch, 22); c.fill(); c.strokeStyle = BD[k]; c.lineWidth = 3; c.stroke();
       c.textAlign = 'left'; c.textBaseline = 'alphabetic'; c.fillStyle = TX[k]; c.font = '800 58px ' + FF; c.fillText(NM[k], x + 34, cy + 86);
       if (SUB[k]) { c.font = (kind === 'tgt' ? '700 34px ' : 'italic 500 40px ') + FF; c.fillText(SUB[k], x + 34, cy + 134); }
-      var big = kind === 'tgt' ? String(tg[k]) : String(Math.round((E.tot.c[k] || 0) * 100)); c.font = '800 215px ' + FF; c.fillText(big, x + 28, cy + 375); var bw = c.measureText(big).width; c.font = '800 112px ' + FF; c.fillText('%', x + 36 + bw, cy + 375);
+      var big = kind === 'tgt' ? String(tg[k]) : String(Math.round((E.tot.c[k] || 0) * 100)); c.font = '800 215px ' + FF; c.fillText(big, x + 28, cy + 375); var bw = c.measureText(big).width; c.font = '800 112px ' + FF; c.fillText('%', x + 26 + bw, cy + 375);
       calIcon(c, x + cw - 190, cy + 165, 150, CL[k]);
       c.font = '700 50px ' + FF; c.fillStyle = TX[k];
       if (kind === 'tgt') { c.fillText(fmt(E.tot.q[k]) + ' Teknisi > ' + fmt(E.tot.t), x + 34, cy + ch - 46); }
@@ -5184,6 +5185,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     tags(rels, NPR, 'Relationship').forEach(function (r) { rmap[r.getAttribute('Id')] = r.getAttribute('Target'); });
     var pics = tags(doc, 'http://schemas.openxmlformats.org/presentationml/2006/main', 'pic').map(function (p) { var bl = tags(p, NA, 'blip')[0], off = tags(p, NA, 'off')[0], ext = tags(p, NA, 'ext').filter(function (e) { return e.hasAttribute('cx'); })[0]; return { t: bl && rmap[bl.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'embed')], x: off ? +off.getAttribute('x') : 0, y: off ? +off.getAttribute('y') : 0, w: ext ? +ext.getAttribute('cx') : 0, h: ext ? +ext.getAttribute('cy') : 0 }; })
       .filter(function (p) { return p.t && p.w < 6e6 && p.w > 1.5e6 && p.y < 2.2e6; }).sort(function (a, b) { return a.x - b.x; });
+    await loadPoppins();
     for (var pi = 0; pi < Math.min(2, pics.length); pi++) { var path = 'ppt/slides/' + pics[pi].t, mp = path.split('/'), st = []; mp.forEach(function (s) { if (s === '..') st.pop(); else st.push(s); }); path = st.join('/');
       var W0 = 2000, H0 = Math.round(W0 * pics[pi].h / pics[pi].w); z.file(path, await tilePng(pi === 0 ? 'tgt' : 'real', W0, H0, E)); }
     // 4. grafik trend harian
