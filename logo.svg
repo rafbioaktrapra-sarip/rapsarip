@@ -1,38 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240">
-<defs>
-<clipPath id="L"><rect x="0" y="0" width="120" height="240"/></clipPath>
-<clipPath id="R"><rect x="120" y="0" width="120" height="240"/></clipPath>
-<clipPath id="C"><circle cx="120" cy="124" r="92"/></clipPath>
-<linearGradient id="ga" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#EAF4FF"/><stop offset="1" stop-color="#A9CBEA"/></linearGradient>
-<linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#E2132B"/><stop offset="1" stop-color="#6B0716"/></linearGradient>
-<radialGradient id="halo" cx=".5" cy=".5" r=".5"><stop offset=".6" stop-color="#FFE38A" stop-opacity="0"/><stop offset=".8" stop-color="#FFE38A"/><stop offset="1" stop-color="#FFE38A" stop-opacity="0"/></radialGradient>
-</defs>
-<!-- wings behind -->
-<g clip-path="url(#L)" fill="#fff" stroke="#A9CBEA" stroke-width="2">
-<path d="M40 120 C 6 100, 4 64, 18 46 C 22 70, 34 82, 50 88 C 30 70, 30 52, 38 38 C 44 62, 56 76, 70 82Z"/>
-</g>
-<g clip-path="url(#R)" fill="#2A0610" stroke="#E2132B" stroke-width="2">
-<path d="M200 120 C 228 108, 238 74, 226 48 L 214 66 L 206 50 L 196 72 L 184 62 L 178 88Z"/>
-</g>
-<!-- face circle -->
-<g clip-path="url(#C)">
-<rect x="0" y="0" width="120" height="240" fill="url(#ga)"/>
-<rect x="120" y="0" width="120" height="240" fill="url(#gd)"/>
-</g>
-<circle cx="120" cy="124" r="92" fill="none" stroke="#0A0D3A" stroke-width="6"/>
-<line x1="120" y1="32" x2="120" y2="216" stroke="#0A0D3A" stroke-width="3"/>
-<!-- halo (left) -->
-<g clip-path="url(#L)"><ellipse cx="120" cy="22" rx="52" ry="12" fill="none" stroke="#F5C542" stroke-width="7"/><ellipse cx="120" cy="22" rx="52" ry="12" fill="none" stroke="#FFF3B0" stroke-width="2"/></g>
-<!-- horn (right) -->
-<path d="M150 46 C 160 26, 170 14, 186 8 C 180 22, 178 38, 172 56Z" fill="#1A0208" stroke="#0A0D3A" stroke-width="4" stroke-linejoin="round"/>
-<!-- eyes -->
-<path d="M70 118 q 14 -12 28 0" fill="none" stroke="#0A0D3A" stroke-width="6" stroke-linecap="round"/>
-<path d="M142 104 L 172 116" stroke="#0A0D3A" stroke-width="6" stroke-linecap="round"/>
-<path d="M146 118 q 12 12 24 0 q -12 -6 -24 0Z" fill="#FFD400" stroke="#0A0D3A" stroke-width="4"/>
-<ellipse cx="158" cy="119" rx="2.5" ry="5" fill="#0A0D3A"/>
-<!-- cheeks -->
-<circle cx="76" cy="140" r="8" fill="#F4A6B8" opacity=".7"/>
-<!-- tail -->
-<path d="M196 190 C 214 206, 226 198, 228 184" fill="none" stroke="#B30F24" stroke-width="5" stroke-linecap="round"/>
-<path d="M222 182 l 12 -6 l -2 14Z" fill="#E2132B" stroke="#0A0D3A" stroke-width="3" stroke-linejoin="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#497CA0"/><stop offset="1" stop-color="#E2132B"/></linearGradient></defs>
+<g fill="none" stroke="url(#g)" stroke-width="24" stroke-linecap="round" stroke-linejoin="round">
+<path d="M56 200 V40 H116 C158 40 158 116 116 116 H90 L 160 150 C 205 172, 185 212, 140 210 C 115 209, 100 200, 92 190"/>
+<path d="M162 44 C 176 36, 192 40, 200 54"/>
+</g></svg>
