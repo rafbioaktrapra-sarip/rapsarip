@@ -683,6 +683,8 @@ html.dark body.dark img.lilyic{content:url(logo-dark.svg)}
 .tc-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px}
 .tc-out{margin-top:12px;font-size:13px}.tc-out .tc-prev{overflow:auto;max-height:260px;margin-top:8px}.tc-out table{border-collapse:collapse;font-size:12px;white-space:nowrap}.tc-out th,.tc-out td{border:1px solid rgba(0,0,0,.12);padding:4px 8px;text-align:left}.tc-out th{background:color-mix(in srgb,var(--c) 25%,#fff)}
 html.dark body.dark .tc-out th{background:#E2132B;color:#fff}html.dark body.dark .tc-out th,html.dark body.dark .tc-out td{border-color:rgba(255,255,255,.15)}
+.tc-bad{background:#FDE2E2!important;color:#9B1C1C;font-weight:600}.tc-rules{margin-top:8px;font-size:12.5px}.tc-warn{color:#B45309}.tc-ok{color:#15803D}
+html.dark body.dark .tc-bad{background:rgba(226,19,43,.35)!important;color:#fff}html.dark body.dark .tc-warn{color:#FFD27A}html.dark body.dark .tc-ok{color:#8FDDB2}
 </style>
 </head>
 <body>
@@ -6301,7 +6303,23 @@ body.dark .kp-slide{background:#fff}
     var best=null;wb.SheetNames.forEach(function(n){var r=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,defval:'',raw:true});if(!best||r.length>best.rows.length)best={sheet:n,rows:r};});
     best.rows=best.rows.filter(function(x){return x.some(function(v){return String(v).trim()!==''})});
     return best;});}
-  var PRESET={qc2:{name:'Format Up QC2 (bawaan)',headers:['ORDER_ID_NEW','SC_ID','ORDER_ID_SC','WITEL','STO_CODE','TECHNICIAN','STATUS_NAME','QC_STATUS_NAME','TGL_PS','TGL_CREATE','TYPE_TRANS','LAYANAN','PARTNER_NAME','TIPE PEKERJAAN','TIPE_PEKERJAAN','MESSAGES'],src:{ORDER_ID_NEW:'ORDER_ID_SC',SC_ID:'ORDER_ID_SC','TIPE PEKERJAAN':'TIPE_PEKERJAAN',MESSAGES:'',PARTNER_NAME:''},dates:['TGL_PS','TGL_CREATE'],nums:['ORDER_ID_NEW','SC_ID','ORDER_ID_SC','TECHNICIAN'],sheet:'Sheet1'}};
+  var PRESET={qc2:{name:'Format Up QC2 (bawaan)',headers:['ORDER_ID_NEW','SC_ID','ORDER_ID_SC','WITEL','STO_CODE','TECHNICIAN','STATUS_NAME','QC_STATUS_NAME','TGL_PS','TGL_CREATE','TYPE_TRANS','LAYANAN','PARTNER_NAME','TIPE PEKERJAAN','TIPE_PEKERJAAN','MESSAGES'],src:{ORDER_ID_NEW:'ORDER_ID_SC',SC_ID:'ORDER_ID_SC','TIPE PEKERJAAN':'TIPE_PEKERJAAN',MESSAGES:'',PARTNER_NAME:''},dates:['TGL_PS','TGL_CREATE'],nums:['ORDER_ID_NEW','SC_ID','ORDER_ID_SC','TECHNICIAN'],sheet:'Sheet1',rules:'qc2'}};
+  var QC2_TIPE=["New Sales Fiber (DC KT)", "New Sales Fiber (DC KU)", "New Sales Fiber (Setting Only)", "New Sales Fiber dengan OTP dan PreKSO (KT)", "New Sales Fiber dengan OTP Tanpa PreKSO (KT)", "New Sales Fiber dengan PreKSO Tanpa OTP (KT)", "New Sales Fiber Refurbished DC (KT)", "New Sales Fiber Refurbished DC - Tanpa Prekso (DC KT)", "New Sales Fiber Refurbished dengan PreKSO Tanpa OTP (KT)", "New Sales Fiber Refurbished Tanpa PreKSO dan Tanpa OTP (KT)", "New Sales Fiber Tanpa Prekso (DC KT)", "New Sales Fiber Tanpa PreKSO dan Tanpa OTP (KT)", "New Sales Fiber dengan OTP dan PreKSO (KU)", "New Sales Fiber dengan OTP Tanpa PreKSO (KU)", "New Sales Fiber dengan PreKSO Tanpa OTP (KU)", "New Sales Fiber Refurbished DC (KU)", "New Sales Fiber Refurbished DC - Tanpa Prekso (DC KU)", "New Sales Fiber Refurbished dengan PreKSO Tanpa OTP (KU)", "New Sales Fiber Refurbished Tanpa PreKSO dan Tanpa OTP (KU)", "New Sales Fiber Tanpa Prekso (DC KU)", "New Sales Fiber Tanpa PreKSO dan Tanpa OTP (KU)"];
+  function tnorm(s){return String(s||'').toUpperCase().replace(/\s+/g,' ').replace(/\s*-\s*/g,' - ').trim()}
+  var QC2_TIPE_N={};QC2_TIPE.forEach(function(t){QC2_TIPE_N[tnorm(t)]=t});
+  function hasNum(v){return /\d/.test(String(v==null?'':v))}
+  function qc2Rules(srcHdr,src,out,headers,flags,stat){
+    function si(){for(var a=0;a<arguments.length;a++){var nm=norm(arguments[a]);for(var j=0;j<srcHdr.length;j++)if(norm(srcHdr[j])===nm)return j}return -1}
+    var jP=si('PACKAGE'),jL=si('LAYANAN'),jS=si('SPEEDY','NO_INET'),jV=si('POTS','NO_VOICE');
+    var oL=headers.indexOf('LAYANAN'),oT1=headers.indexOf('TIPE PEKERJAAN'),oT2=headers.indexOf('TIPE_PEKERJAAN');
+    var wms=jP>=0&&/WMS/i.test(String(src[jP]||''));
+    if(wms){if(oL>=0)out[oL]='WIFI';if(oT1>=0)out[oT1]='WIFI';if(oT2>=0)out[oT2]='WIFI';stat.wms++;return}
+    var lay=jL>=0?String(src[jL]||'').trim():'';
+    if(/^OTHER$/i.test(lay)&&oL>=0){var sp=jS>=0&&hasNum(src[jS]),po=jV>=0&&hasNum(src[jV]);
+      if(sp&&po){out[oL]='2P [Internet + Voice]';stat.lay++}else if(sp){out[oL]='1P [Internet Only]';stat.lay++}else if(po){out[oL]='1P [Voice Only]';stat.lay++}
+      else{flags[oL]='SPEEDY/NO_INET dan POTS/NO_VOICE kosong, layanan tidak bisa ditentukan';stat.layBad++}}
+    [oT1,oT2].forEach(function(o){if(o<0)return;var v=out[o],m=QC2_TIPE_N[tnorm(v)];if(m){out[o]=m}else{flags[o]='Tipe pekerjaan tidak ada di daftar';if(o===oT2||oT1<0)stat.tipeBad++}});
+  }
   function tplKey(k){return 'tacticalTpl.'+k}
   function getTpl(k){var t=null;try{t=JSON.parse(localStorage.getItem(tplKey(k))||'null')}catch(e){}if(!t&&PRESET[k]){t=JSON.parse(JSON.stringify(PRESET[k]));t.preset=1;var m=null;try{m=JSON.parse(localStorage.getItem(tplKey(k)+'.map')||'null')}catch(e){}t.map=m||{}}return t}
   function saveMap(k,t){if(t.preset)localStorage.setItem(tplKey(k)+'.map',JSON.stringify(t.map));else localStorage.setItem(tplKey(k),JSON.stringify(t))}
@@ -6328,7 +6346,9 @@ body.dark .kp-slide{background:#fff}
         function conv(th,v){if(v==null||v==='')return '';if(v instanceof Date)v=fmtD(v);var sv=String(v).trim();
           if(dset.indexOf(th)>=0){var m=sv.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);if(m)return {t:'n',v:(Date.UTC(+m[1],m[2]-1,+m[3],+m[4],+m[5],+(m[6]||0))/864e5)+25569,z:'yyyy-mm-dd hh:mm:ss'};}
           if(nset.indexOf(th)>=0&&/^\d{1,15}$/.test(sv))return +sv;return v}
-        var aoa=[t.headers].concat(data.rows.slice(1).map(function(r){return idx.map(function(j,i){return j<0?'':conv(t.headers[i],r[j])})}));
+        var stat={wms:0,lay:0,layBad:0,tipeBad:0},FL=[];var srcHdr=(data.rows[0]||[]).map(String);
+        var aoa=[t.headers].concat(data.rows.slice(1).map(function(r){var o=idx.map(function(j,i){return j<0?'':conv(t.headers[i],r[j])});var fl={};if(t.rules==='qc2')qc2Rules(srcHdr,r,o,t.headers,fl,stat);FL.push(fl);return o}));
+        aoa.flags=FL;aoa.stat=stat;
         return aoa;}
     function doDownload(t){
         var aoa=build(t,getIdx(t));
@@ -6344,7 +6364,8 @@ body.dark .kp-slide{background:#fff}
       var aoa=build(t,getIdx(t)),n=aoa.length-1,N=Math.min(n,50);
       function cv(c){return c&&typeof c==='object'&&c.t?fmtD(new Date(Math.round((c.v-25569)*864e5)+new Date().getTimezoneOffset()*6e4)):c}
       var hh='<div style="margin-top:12px"><b>Cek format hasil</b> <span class="muted">('+n.toLocaleString('id-ID')+' baris, '+t.headers.length+' kolom'+(n>N?'; ditampilkan '+N+' baris pertama':'')+')</span> <button class="btn ghost tc-close" type="button" style="margin-left:8px;padding:4px 10px">Tutup</button></div>';
-      hh+='<div class="tc-prev" style="max-height:420px"><table><tr><th>#</th>'+aoa[0].map(function(c){return '<th>'+esc(c)+'</th>'}).join('')+'</tr>'+aoa.slice(1,N+1).map(function(r,i){return '<tr><td>'+(i+1)+'</td>'+r.map(function(c){return '<td>'+esc(cv(c))+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>';
+      if(t.rules==='qc2'){var st=aoa.stat,bad=aoa.flags.filter(function(f){return Object.keys(f).length}).length;hh+='<div class="tc-rules">Rule QC2: <b>'+st.wms+'</b> baris PACKAGE WMS &rarr; WIFI &middot; <b>'+st.lay+'</b> baris LAYANAN OTHER disesuaikan &middot; '+(bad?'<span class="tc-warn">&#9888; <b>'+bad+'</b> baris perlu dicek (sel merah; arahkan kursor untuk alasannya): '+st.layBad+' layanan tidak bisa ditentukan, '+st.tipeBad+' tipe pekerjaan di luar daftar</span>':'<span class="tc-ok">&#9989; semua baris lolos rule</span>')+'</div>';if(bad){var bi=[];aoa.flags.forEach(function(f,x){if(Object.keys(f).length)bi.push(x)});hh+='<div class="muted" style="margin-top:4px">Baris bermasalah ditampilkan paling atas.</div>';var head=aoa[0],rows=aoa.slice(1),fl=aoa.flags,ord=bi.concat(rows.map(function(_,x){return x}).filter(function(x){return bi.indexOf(x)<0}));aoa=[head].concat(ord.map(function(x){return rows[x]}));aoa.flags=ord.map(function(x){return fl[x]});aoa.stat=st;}}
+      hh+='<div class="tc-prev" style="max-height:420px"><table><tr><th>#</th>'+aoa[0].map(function(c){return '<th>'+esc(c)+'</th>'}).join('')+'</tr>'+aoa.slice(1,N+1).map(function(r,i){return '<tr><td>'+(i+1)+'</td>'+r.map(function(c,ci){var f=aoa.flags[i]&&aoa.flags[i][ci];return f?'<td class="tc-bad" title="'+esc(f)+'">'+esc(cv(c))+'</td>':'<td>'+esc(cv(c))+'</td>'}).join('')+'</tr>'}).join('')+'</table></div>';
       hh+='<button class="btn tc-dl2" type="button" style="margin-top:10px">&#11015; Format sudah sesuai, download</button>';box.innerHTML=hh;box.querySelector('.tc-dl2').addEventListener('click',function(){doDownload(t)});box.querySelector('.tc-close').addEventListener('click',function(){box.innerHTML=''});
     }
     function showMap(){
