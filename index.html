@@ -506,6 +506,7 @@ body.dark .lg-theme{background:rgba(255,255,255,.08);border-color:rgba(255,255,2
 .od-kpis.pp-kpis{grid-template-columns:repeat(6,minmax(0,1fr));margin-top:18px}@media(max-width:1000px){.od-kpis.pp-kpis{grid-template-columns:1fr 1fr}}
 .pp-texts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media(max-width:1000px){.pp-texts{grid-template-columns:1fr}}
 .pp-tx textarea{font-size:12.5px;line-height:1.45;min-height:110px}
+.pp-hc{margin:0 0 16px;padding:16px 18px;--hcPi:#111;--hcPs:#8B0A0A;--hcTx:#222}.pp-hc-h{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.pp-hc-h h3{margin:0;font-size:18px;flex:1 0 auto}.pp-hc-lg{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700}.pp-hc-lg i{display:inline-block;width:22px;height:10px;margin-left:8px}.pp-hc-lg i.ln{height:3px;background:#8a8f96;border-radius:2px}.pp-hc-wrap{overflow-x:auto}.pp-hc-svg{width:100%;min-width:640px;height:auto;display:block}.pp-hc-v{font:700 16px system-ui,sans-serif;fill:#fff}.pp-hc-c{font:700 15px system-ui,sans-serif;fill:currentColor}.pp-hc-ax{stroke:#bbb}.pp-hc-ln{fill:none;stroke:#8a8f96;stroke-width:4}.pp-hc-bx{fill:#64748b}.pp-hc-bx.ok{fill:#2E8B57}.pp-hc-bt{font:700 15px system-ui,sans-serif;fill:#fff}html.dark body.dark .pp-hc{--hcPi:#cfd6e4;--hcPs:#ff4d5e;--hcTx:#eee}html.dark body.dark .pp-hc-v{fill:#111}
 .pp-hist{margin-top:16px;padding:0}.pp-hist summary{font-size:13px;margin-bottom:10px}
 .pp-hist input{width:84px;padding:4px 6px;font-size:12px}.pp-hist td:first-child input{width:80px}
 .pp-imp{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px;font-size:12.5px}
@@ -989,7 +990,27 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     E.b5.forEach(function (b, i) { add('Slide 2 · RCA ' + b.name, 'rca', i, 3); add('Slide 2 · ATBT ' + b.name, 'atbt', i, 3); });
     add('Slide 3 · Insight (1 baris = 1 poin)', 's3i', null, 4); add('Slide 3 · Action plan (4 baris)', 's3a', null, 4); add('Slide 3 · Prognosa', 'prog', null, 2);
   }
+  function renderHC() {
+    var el = $('ppHC'); if (!el) return;
+    var ds = H.monthly.filter(function (m) { return m.pi && m.ps; }).slice(-8), tg = H.target || 95;
+    var hd = '<div class="pp-hc-h"><h3>PS PI INDIBIZ</h3><span class="pp-hc-lg"><i style="background:var(--hcPi)"></i>PI <i style="background:var(--hcPs)"></i>PS <i class="ln"></i>PS/PI</span><b>Tgt : ' + f1(tg) + '%</b></div>';
+    if (!ds.length) { el.innerHTML = hd + '<div class="muted" style="padding:14px 0">Belum ada riwayat PI/PS. Isi lewat <b>Riwayat untuk grafik &amp; tabel tren</b> di bawah (tabel Bulanan, label boleh bulan atau minggu, mis. W1 DES), atau impor tabel riwayat (Excel/CSV) dengan baris PI dan PS.</div>'; return; }
+    var W = 1100, Hh = 430, L = 30, R = 20, top = 120, base = 370, n = ds.length, gw = (W - L - R) / n, bw = Math.min(54, gw * 0.32);
+    var mx = Math.max.apply(null, ds.map(function (d) { return Math.max(d.pi, d.ps); })) * 1.05, sc = function (v) { return (base - top) * v / mx; };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + Hh + '" class="pp-hc-svg" role="img" aria-label="Grafik PS PI">';
+    var pts = [];
+    ds.forEach(function (d, i) { var cx = L + gw * i + gw / 2, r = d.ps / d.pi * 100, ok = r >= tg;
+      [[d.pi, 'var(--hcPi)', cx - bw - 2], [d.ps, 'var(--hcPs)', cx + 2]].forEach(function (b) { var hh = sc(b[0]); s += '<rect x="' + b[2] + '" y="' + (base - hh) + '" width="' + bw + '" height="' + hh + '" fill="' + b[1] + '"><title>' + esc(d.l) + ': ' + fN(b[0]) + '</title></rect>';
+        var tx = b[2] + bw / 2 + 6, ty = hh < 70 ? base - hh - 6 : base - 8; s += '<text x="' + tx + '" y="' + ty + '" transform="rotate(-90 ' + tx + ' ' + ty + ')" class="pp-hc-v" ' + (hh < 70 ? 'style="fill:var(--hcTx)"' : '') + '>' + fN(b[0]) + '</text>'; });
+      s += '<text x="' + cx + '" y="' + (base + 30) + '" text-anchor="middle" class="pp-hc-c">' + esc(d.l) + '</text>';
+      pts.push([cx, 60 - Math.max(-12, Math.min(12, (r - tg) * 1.6)), r, ok]); });
+    s += '<line x1="' + L + '" y1="' + base + '" x2="' + (W - R) + '" y2="' + base + '" class="pp-hc-ax"/>';
+    s += '<polyline points="' + pts.map(function (p) { return p[0] + ',' + p[1]; }).join(' ') + '" class="pp-hc-ln"/>';
+    pts.forEach(function (p) { var t = f1(p[2]) + '%'; s += '<rect x="' + (p[0] - 40) + '" y="' + (p[1] - 16) + '" width="80" height="32" rx="3" class="pp-hc-bx' + (p[3] ? ' ok' : '') + '"/><text x="' + p[0] + '" y="' + (p[1] + 6) + '" text-anchor="middle" class="pp-hc-bt">' + t + '</text>'; });
+    el.innerHTML = hd + '<div class="pp-hc-wrap">' + s + '</svg></div><div class="muted" style="font-size:12px">Sumber: riwayat Bulanan (PI &amp; PS). Kotak hijau = capai target.</div>';
+  }
   function renderHist() {
+    renderHC();
     var m = $('ppHistM'), w = $('ppHistW');
     m.innerHTML = '<table class="tbl sm"><thead><tr><th>Bulan</th><th>PI</th><th>PS</th><th>Real %</th><th>Target %</th><th>Ach % (otomatis)</th><th></th></tr></thead><tbody>' + H.monthly.map(function (x, i) { return '<tr><td><input data-m="' + i + '" data-f="l" value="' + esc(x.l) + '"></td><td><input data-m="' + i + '" data-f="pi" value="' + (x.pi == null ? '' : x.pi) + '"></td><td><input data-m="' + i + '" data-f="ps" value="' + (x.ps == null ? '' : x.ps) + '"></td><td><input data-m="' + i + '" data-f="real" value="' + (x.pi ? f2(mreal(x)) : (x.real == null ? '' : x.real)) + '"' + (x.pi ? ' disabled' : '') + '></td><td><input data-m="' + i + '" data-f="tgt" placeholder="' + (H.target || 95) + '" value="' + (x.tgt == null ? '' : x.tgt) + '"></td><td class="muted" style="text-align:center">' + (function () { var r = x.pi ? mreal(x) : x.real, t = x.tgt != null ? x.tgt : (H.target || 95); return r != null && t ? f2(r / t * 100) : '-'; })() + '</td><td style="white-space:nowrap"><button class="x" data-mmv="' + i + '" data-d="-1" title="Naik">&#9650;</button><button class="x" data-mmv="' + i + '" data-d="1" title="Turun">&#9660;</button><button class="x" data-mdel="' + i + '" title="Hapus">&#10005;</button></td></tr>'; }).join('') + '</tbody></table>';
     w.innerHTML = '<table class="tbl sm"><thead><tr><th>Periode</th>' + AREAS.map(function (a) { return '<th>' + a + '</th>'; }).join('') + '<th>Total</th><th></th></tr></thead><tbody>' + H.weekly.map(function (x, i) { return '<tr><td><input data-w="' + i + '" data-f="l" value="' + esc(x.l) + '"></td>' + AREAS.map(function (a) { return '<td><input data-w="' + i + '" data-f="' + a + '" value="' + (x.a[a] == null ? '' : x.a[a]) + '"></td>'; }).join('') + '<td><input data-w="' + i + '" data-f="t" value="' + (x.t == null ? '' : x.t) + '"></td><td style="white-space:nowrap"><button class="x" data-wmv="' + i + '" data-d="-1" title="Naik">&#9650;</button><button class="x" data-wmv="' + i + '" data-d="1" title="Turun">&#9660;</button><button class="x" data-wdel="' + i + '" title="Hapus">&#10005;</button></td></tr>'; }).join('') + '</tbody></table>';
@@ -1087,7 +1108,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
       if (tb) { row(d, tb.rows[0], ['Branch', (E.prevFM || 'MINGGU LALU').toUpperCase(), curU, 'Growth']);
         E.b5.forEach(function (b, i) { var tr = tb.rows[i + 1]; if (!tr) return; var g = b.prev == null ? null : b.real - b.prev; row(d, tr, [b.name, f1(b.prev), f1(b.real), g == null ? '-' : (g < 0 ? '\u25BC ' : '\u25B2 ') + f1(g)], [null, null, null, { color: g == null ? null : g < 0 ? 'C00000' : '00A651' }]); }); }
       put('ppt/slides/slide1.xml', d);
-      var ms = H.monthly.filter(function (m) { return m.pi && m.ps; }).slice(-5);
+      var ms = H.monthly.filter(function (m) { return m.pi && m.ps && String(m.l).toUpperCase() !== curU; }).slice(-7);
       chartUpdate(files, 'ppt/charts/chart1.xml', ms.map(function (m) { return m.l; }).concat([curU]), [
         { name: 'PI', vals: ms.map(function (m) { return m.pi; }).concat([N.pi]) }, { name: 'PS', vals: ms.map(function (m) { return m.ps; }).concat([N.ps]) },
         { name: 'PS/PI', vals: ms.map(function (m) { return +(m.ps / m.pi).toFixed(4); }).concat([+(N.ps / N.pi).toFixed(4)]) }]);
@@ -1418,7 +1439,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
         if (piS && psS) { var pv = vals(piS), sv = vals(psS); cats.forEach(function (c, i) { if (/^W\d|^FM/i.test(c) || pv[i] == null) return; var l = c.toUpperCase(), k = H.monthly.findIndex(function (x) { return x.l === l; }), m = { l: l, pi: pv[i], ps: sv[i] }; if (k >= 0) H.monthly[k] = m; else H.monthly.push(m); nM++; }); }
         else if (sers.length === 1 && cats.indexOf('Prog') >= 0) { var av = vals(sers[0]); cats.forEach(function (c, i) { if (c === 'Prog' || /^W\d|^FM/i.test(c) || av[i] == null) return; var l = c.toUpperCase().replace('AUG', 'AGT'), k = H.monthly.findIndex(function (x) { return x.l === l; }); if (k < 0) { H.monthly.push({ l: l, pi: null, ps: null, real: +(av[i] * tgt / 100).toFixed(2) }); nM++; } }); }
       });
-      var ord = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGT', 'SEP', 'OKT', 'NOV', 'DES']; H.monthly.sort(function (a, b) { return ord.indexOf(a.l) - ord.indexOf(b.l); });
+      var ord = ['JAN', 'FEB', 'MAR', 'APR', 'MEI', 'JUN', 'JUL', 'AGT', 'SEP', 'OKT', 'NOV', 'DES']; var oi = function (x) { var i = ord.indexOf(x.l); return i < 0 ? 99 : i; }; H.monthly.sort(function (a, b) { return oi(a) - oi(b); });
       save(); renderHist(); if (EV) { TX = null; render(); }
       st.textContent = 'Diimpor: ' + H.monthly.length + ' bulan, ' + nW + ' periode mingguan, ' + nB + ' nilai branch.';
       toast('Riwayat diimpor dari ' + file.name); window.dispatchEvent(new CustomEvent('rapsarip:loaded', { detail: { name: file.name } }));
@@ -1430,6 +1451,11 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     var st = $('ppImpSt');
     try {
       var wb = XLSX.read(new Uint8Array(await file.arrayBuffer()), { type: 'array' }), aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' });
+      var iPI = aoa.findIndex(function (r) { return /^PI$/i.test(String(r[0]).trim()); }), iPS = aoa.findIndex(function (r) { return /^PS$/i.test(String(r[0]).trim()); });
+      if (iPI > 0 && iPS > 0) { var hr = aoa[Math.min(iPI, iPS) - 1], nb = function (v) { v = String(v).replace(/[.,\s]/g, ''); return v === '' || isNaN(+v) ? null : +v; }, nP = 0;
+        hr.forEach(function (c, j) { if (!j) return; var l = String(c).trim().toUpperCase().replace('AUG', 'AGT'); var pi = nb(aoa[iPI][j]), ps = nb(aoa[iPS][j]); if (!l || pi == null || ps == null) return;
+          var k = H.monthly.findIndex(function (m) { return m.l === l; }), mv = { l: l, pi: pi, ps: ps }; if (k >= 0) H.monthly[k] = Object.assign(H.monthly[k], mv); else H.monthly.push(mv); nP++; });
+        save(); renderHist(); if (EV) render(); st.textContent = 'Diimpor dari ' + file.name + ': ' + nP + ' periode PI/PS.'; toast('Riwayat PI/PS diimpor: ' + nP + ' periode'); return; }
       var hi = aoa.findIndex(function (r) { return /^(AREA|REG|REGIONAL)$/i.test(String(r[0]).trim()); }); if (hi < 0) throw new Error('Baris judul (kolom pertama "Area") tidak ditemukan');
       var hd = aoa[hi], pv = function (v) { if (v == null || v === '') return null; if (typeof v === 'number') return v <= 2 ? +(v * 100).toFixed(2) : +v.toFixed(2); v = String(v).replace('%', '').replace(',', '.').trim(); return v === '' || isNaN(+v) ? null : +v; };
       var rows = aoa.slice(hi + 1).map(function (r) { var n = String(r[0]).trim().toUpperCase(), m = /(\d)/.exec(n); return { k: /TOTAL|NAS/.test(n) ? 'TOTAL' : m ? 'AREA ' + m[1] : null, r: r }; }).filter(function (x) { return x.k; });
@@ -2184,6 +2210,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <div class="pp-texts" id="ppTexts"></div>
 <div class="od-btns" style="margin-top:14px"><button class="btn big" id="ppPvBtn" type="button">&#128065; Preview &amp; edit slide</button><button class="btn big ghost" id="ppPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="ppSave" type="button">&#128190; Simpan periode ini ke riwayat</button><button class="btn ghost" id="ppReset" type="button">&#8635; Kembalikan teks otomatis</button></div>
 </div>
+<div class="card pp-hc" id="ppHC"></div>
 <details class="pp-hist" id="ppHist"><summary>Riwayat untuk grafik & tabel tren (bisa diedit)</summary>
 <div class="pp-imp"><button class="btn ghost sm" id="ppImpBtn" type="button">&#128229; Impor riwayat dari PPT lama</button><input type="file" id="ppImp" accept=".pptx" data-nogate hidden><label class="btn ghost sm" style="cursor:pointer">&#128229; Impor tabel riwayat (Excel/CSV)<input type="file" id="ppImpT" accept=".xlsx,.xls,.csv,.txt" data-nogate hidden></label><label class="btn ghost sm" style="cursor:pointer" title="Upload file Performansi Prabag minggu/bulan sebelumnya. Label periode dibaca dari nama file (mis. W2 DES), kalau tidak ada pakai isian di sebelahnya.">&#128229; Upload Prabag periode lalu<input type="file" id="ppPbH" accept=".xlsx" multiple data-nogate hidden></label><input id="ppPbHL" placeholder="Label, mis. W2 Des" style="width:120px"><span class="muted" id="ppImpSt">Upload PPT Evaluasi PS–PI minggu lalu untuk mengisi riwayat bulanan, mingguan per area, dan nilai branch.</span></div>
 <div class="pp-grid"><div><div class="od-tl">Bulanan (grafik PS PI & Ach)</div><div id="ppHistM"></div><button class="btn ghost sm" id="ppAddM" type="button">+ Tambah bulan</button></div>
