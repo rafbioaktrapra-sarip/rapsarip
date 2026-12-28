@@ -1564,7 +1564,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     warnEl.hidden = false; warnEl.querySelector('#idleTxt').textContent = 'Tidak ada aktivitas. Anda akan keluar otomatis dalam ' + sec + ' detik.';
   }
   function doLogout() {
-    hideWarn(); try { localStorage.removeItem(KEY); } catch (e) {}
+    hideWarn(); last = 0; lastWrite = 0; try { localStorage.removeItem(KEY); } catch (e) {}
     if (typeof window.__logout === 'function') window.__logout();
     var t = document.getElementById('toast'); if (t) { t.textContent = 'Anda keluar otomatis karena tidak ada aktivitas selama 120 menit.'; t.className = 'toast show'; clearTimeout(t._h); t._h = setTimeout(function () { t.className = 'toast'; }, 8000); }
     var f = document.getElementById('lgErr') || document.querySelector('.lg-err'); if (f) f.textContent = 'Sesi berakhir karena tidak ada aktivitas selama 120 menit. Silakan masuk lagi.';
@@ -1581,7 +1581,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
   function start() {
     var prev = +localStorage.getItem(KEY) || 0;
     setTimeout(function () { if (authed() && prev && now() - prev >= LIMIT) doLogout(); else mark(); setInterval(tick, 1000); }, 800);
-    new MutationObserver(function () { if (authed() && !last) mark(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+    var wasAuthed = authed(); new MutationObserver(function () { var a = authed(); if (a && !wasAuthed) { lastWrite = 0; mark(); } wasAuthed = a; }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();
