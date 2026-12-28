@@ -1549,9 +1549,9 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 })();
 </script>
 <script id="idle-logout">
-/* Keluar otomatis setelah 15 menit tanpa aktivitas (berlaku juga lintas tab) */
+/* Keluar otomatis setelah 120 menit tanpa aktivitas (berlaku juga lintas tab) */
 (function () {
-  var LIMIT = 15 * 60 * 1000, WARN = 60 * 1000, KEY = 'rapsarip.lastAct', last = 0, warnEl = null, lastWrite = 0;
+  var LIMIT = 120 * 60 * 1000, WARN = 60 * 1000, KEY = 'rapsarip.lastAct', last = 0, warnEl = null, lastWrite = 0;
   function now() { return Date.now(); }
   function authed() { return document.body && document.body.classList.contains('authed'); }
   function busy() { return !!document.querySelector('.ug-box.busy:not([hidden])') || (function () { var p = document.getElementById('odProg'); return p && !p.hidden && !/Selesai/.test(p.textContent); })(); }
@@ -1566,8 +1566,8 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
   function doLogout() {
     hideWarn(); try { localStorage.removeItem(KEY); } catch (e) {}
     if (typeof window.__logout === 'function') window.__logout();
-    var t = document.getElementById('toast'); if (t) { t.textContent = 'Anda keluar otomatis karena tidak ada aktivitas selama 15 menit.'; t.className = 'toast show'; clearTimeout(t._h); t._h = setTimeout(function () { t.className = 'toast'; }, 8000); }
-    var f = document.getElementById('lgErr') || document.querySelector('.lg-err'); if (f) f.textContent = 'Sesi berakhir karena tidak ada aktivitas selama 15 menit. Silakan masuk lagi.';
+    var t = document.getElementById('toast'); if (t) { t.textContent = 'Anda keluar otomatis karena tidak ada aktivitas selama 120 menit.'; t.className = 'toast show'; clearTimeout(t._h); t._h = setTimeout(function () { t.className = 'toast'; }, 8000); }
+    var f = document.getElementById('lgErr') || document.querySelector('.lg-err'); if (f) f.textContent = 'Sesi berakhir karena tidak ada aktivitas selama 120 menit. Silakan masuk lagi.';
   }
   function tick() {
     if (!authed()) { hideWarn(); return; }
