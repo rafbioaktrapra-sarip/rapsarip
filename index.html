@@ -6358,13 +6358,13 @@ body.dark .kp-slide{background:#fff}
     [oT1,oT2].forEach(function(o){if(o<0)return;var v=out[o],m=QC2_TIPE_N[tnorm(v)];if(m){out[o]=m}else{flags[o]='Tipe pekerjaan tidak ada di daftar';if(o===oT2||oT1<0)stat.tipeBad++}});
   }
   function tplKey(k){return 'tacticalTpl.'+k}
-  function getTpl(k){var t=null;if(k==='ps'){t=JSON.parse(JSON.stringify(PS_J[psJ()]));t.preset=1;t.variant='.'+psJ();var m0=null;try{m0=JSON.parse(localStorage.getItem(tplKey(k)+'.map'+t.variant)||'null')}catch(e){}t.map=m0||{};return t}try{t=JSON.parse(localStorage.getItem(tplKey(k))||'null')}catch(e){}if(!t&&PRESET[k]){t=JSON.parse(JSON.stringify(PRESET[k]));t.preset=1;t.variant=(k==='qc2'&&window.__tcDatin)?'.datin':'';var m=null;try{m=JSON.parse(localStorage.getItem(tplKey(k)+'.map'+t.variant)||'null')}catch(e){}t.map=m||{}}return t}
+  function getTpl(k){var t=null;if(k==='ps'){t=JSON.parse(JSON.stringify(PS_J[psJ()]));t.preset=1;t.variant='.'+psJ();var m0=null;try{m0=JSON.parse(localStorage.getItem(tplKey(k)+'.map'+t.variant)||'null')}catch(e){}t.map=m0||{};return t}try{t=JSON.parse(localStorage.getItem(tplKey(k))||'null')}catch(e){}if(!t&&PRESET[k]){t=JSON.parse(JSON.stringify(PRESET[k]));t.preset=1;t.variant=(k==='qc2'&&window.__tcDatin)?'.datin':(k==='qc2'&&window.__tcMitra)?'.mitra':'';if(t.variant==='.mitra'){t.rules='';t.consts={STATUS_NAME:'Valid QC2 Tier 2',QC_STATUS_NAME:'Valid',TYPE_TRANS:'NEW SALES',LAYANAN:'1P [Internet Only]','TIPE PEKERJAAN':'New Sales Fiber Tanpa PreKSO dan Tanpa OTP (KU)',TIPE_PEKERJAAN:'New Sales Fiber Tanpa PreKSO dan Tanpa OTP (KU)'};}var m=null;try{m=JSON.parse(localStorage.getItem(tplKey(k)+'.map'+t.variant)||'null')}catch(e){}t.map=m||{}}return t}
   function saveMap(k,t){if(t.preset)localStorage.setItem(tplKey(k)+'.map'+(t.variant||''),JSON.stringify(t.map));else localStorage.setItem(tplKey(k),JSON.stringify(t))}
   document.querySelectorAll('#mod-tc .tc-card').forEach(function(card){
     var k=card.dataset.k,label=k==='ps'?'PS':'QC2';
     var inp=card.querySelector('input[type=file]'),out=card.querySelector('.tc-out');
     var data=null;
-    function tplInfo(){var t=getTpl(k);return t?(t.preset?'<div class="muted" style="margin-top:6px">'+(k==='qc2'&&window.__tcDatin?'Sumber terdeteksi: <b>Download QC2 Datin Wifi</b>. ':'')+'Format Tactical '+label+(k==='ps'?' <b>'+esc(t.jl)+'</b>':'')+': <b>format bawaan</b> ('+t.headers.length+' kolom). Bisa diganti dengan upload Template Tactical.</div>':'<div class="muted" style="margin-top:6px">Template Tactical '+label+': <b>'+esc(t.name)+'</b> ('+t.headers.length+' kolom)</div>'):'<div class="muted" style="margin-top:6px">&#9888; Template format Tactical '+label+' belum ada. Upload contoh file Tactical lewat tombol <b>Template Tactical</b>.</div>'}
+    function tplInfo(){var t=getTpl(k);return t?(t.preset?'<div class="muted" style="margin-top:6px">'+(k==='qc2'&&window.__tcDatin?'Sumber terdeteksi: <b>Download QC2 Datin Wifi</b>. ':k==='qc2'&&window.__tcMitra?'Sumber terdeteksi: <b>Detail WO Mitra</b>. ':'')+'Format Tactical '+label+(k==='ps'?' <b>'+esc(t.jl)+'</b>':'')+': <b>format bawaan</b> ('+t.headers.length+' kolom). Bisa diganti dengan upload Template Tactical.</div>':'<div class="muted" style="margin-top:6px">Template Tactical '+label+': <b>'+esc(t.name)+'</b> ('+t.headers.length+' kolom)</div>'):'<div class="muted" style="margin-top:6px">&#9888; Template format Tactical '+label+' belum ada. Upload contoh file Tactical lewat tombol <b>Template Tactical</b>.</div>'}
     function render(){
       var hdr=data.rows[0]||[],body=data.rows.slice(1);
       var h='<div>&#9989; <b>'+esc(data.name)+'</b> terbaca: sheet <b>'+esc(data.sheet)+'</b>, '+body.length.toLocaleString('id-ID')+' baris, '+hdr.length+' kolom.</div>';
@@ -6377,8 +6377,10 @@ body.dark .kp-slide{background:#fff}
     }
     function alertMsg(m){var t=document.getElementById('toast');if(t){t.textContent=m;t.classList.add('on');setTimeout(function(){t.classList.remove('on')},3500)}}
     var DATIN_SRC={ORDER_ID_NEW:'v_order_id_sc',SC_ID:'v_order_id_sc',ORDER_ID_SC:'v_order_id_sc',WITEL:'v_tk_subregion',STO_CODE:'v_sto',TECHNICIAN:'v_technician',STATUS_NAME:'v_status_ut',QC_STATUS_NAME:'v_qc_status_name',TGL_PS:'v_tgl_ps',TGL_CREATE:'v_validate_order2',TYPE_TRANS:'',LAYANAN:'',PARTNER_NAME:'','TIPE PEKERJAAN':'',TIPE_PEKERJAAN:'',MESSAGES:''};
+    var MITRA_SRC={ORDER_ID_NEW:'TICKET ID',SC_ID:'TICKET ID',ORDER_ID_SC:'TICKET ID',WITEL:'WITEL',STO_CODE:'STO',TECHNICIAN:'NIK 1',STATUS_NAME:'',QC_STATUS_NAME:'',TGL_PS:'CLOSED AT',TGL_CREATE:'ORDER DATE',TYPE_TRANS:'',LAYANAN:'',PARTNER_NAME:'','TIPE PEKERJAAN':'',TIPE_PEKERJAAN:'',MESSAGES:''};
+    function isMitra(){var hs=(data.rows[0]||[]).map(function(x){return norm(x)});return hs.indexOf('WOID')>=0&&hs.indexOf('TICKETID')>=0}
     function isDatin(){return (data.rows[0]||[]).some(function(x){return /^v_status_ut$/i.test(String(x).trim())})}
-    function defIdx(t){var src=(data.rows[0]||[]).map(function(x){return String(x)});var dm=t.preset&&k==='qc2'&&isDatin()?DATIN_SRC:null;return t.headers.map(function(th){var want=dm&&dm[th]!=null?dm[th]:(t.src&&t.src[th]!=null?t.src[th]:th);return t.map&&t.map[th]!=null?t.map[th]:(want===''?-1:src.findIndex(function(s){return norm(s)===norm(want)}))})}
+    function defIdx(t){var src=(data.rows[0]||[]).map(function(x){return String(x)});var dm=t.preset&&k==='qc2'?(isDatin()?DATIN_SRC:isMitra()?MITRA_SRC:null):null;return t.headers.map(function(th){var want=dm&&dm[th]!=null?dm[th]:(t.src&&t.src[th]!=null?t.src[th]:th);return t.map&&t.map[th]!=null?t.map[th]:(want===''?-1:src.findIndex(function(s){return norm(s)===norm(want)}))})}
     function getIdx(t){var sel=out.querySelectorAll('.tc-map select');return sel.length?[].map.call(sel,function(x){return +x.value}):defIdx(t)}
     function build(t,idx){
         var dset=t.dates||[],nset=t.nums||[];
@@ -6430,7 +6432,7 @@ body.dark .kp-slide{background:#fff}
       var syncJ=function(){jp.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x.dataset.j===psJ())});lb.firstChild.nodeValue='\u2B06 Upload detail PS '+PS_J[psJ()].jl};syncJ();
       jp.addEventListener('click',function(e){var x=e.target.closest('.tab');if(!x)return;localStorage.setItem('tacticalPsJenis',x.dataset.j);syncJ();if(data)render();});}
     inp.addEventListener('change',function(){var f=inp.files[0];if(!f)return;out.textContent='Membaca '+f.name+' ...';
-      readRows(f).then(function(r){data={name:f.name,sheet:r.sheet,rows:r.rows};if(k==='qc2')window.__tcDatin=isDatin();render();}).catch(function(e){out.textContent='Gagal membaca file: '+e.message;});
+      readRows(f).then(function(r){data={name:f.name,sheet:r.sheet,rows:r.rows};if(k==='qc2'){window.__tcDatin=isDatin();window.__tcMitra=!window.__tcDatin&&isMitra();}render();}).catch(function(e){out.textContent='Gagal membaca file: '+e.message;});
       inp.value='';});
   });
 })();
