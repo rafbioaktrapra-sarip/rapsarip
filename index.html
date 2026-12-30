@@ -2175,7 +2175,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
         <label style="flex-direction:row;align-items:center;gap:8px;margin-top:8px;color:var(--ink)"><input type="radio" name="ffgMode" value="add"> Tambahkan ke data yang sudah ada (baris yang sama persis tiket &amp; order-nya tidak dobel)</label>
         <div class="lu" id="lu-ffg"></div>
         <div id="ffgProg" class="muted" style="margin-top:12px"></div>
-        <div class="row ffg-on" style="margin-top:12px"><button class="btn ghost" id="ffgCsv">Download detail + Segmen (CSV)</button><button class="btn ghost" id="ffgClear">Hapus data</button></div>
+        <div class="row ffg-on" style="margin-top:12px"><button class="btn ghost" id="ffgXlsx">📊 Download Excel olahan</button><button class="btn ghost" id="ffgCsv">Download detail + Segmen (CSV)</button><button class="btn ghost" id="ffgClear">Hapus data</button></div>
       </div>
     </div>
   </div>
@@ -3783,6 +3783,51 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     $('ffgTable').innerHTML = '<table class="tbl sm"><thead><tr>' + idx.map(function (i) { return '<th>' + esc(state.header[i]) + '</th>'; }).join('') + '<th>SEGMEN</th></tr></thead><tbody>' +
       rows.slice(0, 300).map(function (r) { return '<tr>' + idx.map(function (i) { var v = r[i]; if (state.header[i] === 'umur_psb_ggn' && v !== '' && !isNaN(+v)) v = (+v).toFixed(1); return '<td style="text-align:left">' + esc(v) + '</td>'; }).join('') + '<td style="text-align:left">' + esc(seg(r)[0]) + '</td></tr>'; }).join('') + '</tbody></table>';
   }
+  function exportXlsx() {
+    if (!state.rows.length) { toast('Upload detail FFG dulu', true); return; }
+    if (!window.XLSX) { toast('Library Excel belum siap, coba lagi sebentar', true); return; }
+    var N = state.rows.length, iJ = col('jenis_ggn_baru'), iU = col('umur_psb_ggn'), iP = col('periode_ffg'), seg = segmenOf(), M = state.meta || {};
+    var r2 = function (x) { return Math.round(x * 100) / 100; };
+    var jen = function (r) { return String(r[iJ] || '').toUpperCase(); };
+    function grp(keyFn) {
+      var g = {}; state.rows.forEach(function (r) { var k = keyFn(r), j = jen(r); var o = g[k.join('\u0001')] || (g[k.join('\u0001')] = { k: k, F: 0, L: 0, T: 0, su: 0, cu: 0 }); o.T++; if (j === 'FISIK') o.F++; else if (j === 'LOGIK') o.L++; var u = parseFloat(r[iU]); if (!isNaN(u)) { o.su += u; o.cu++; } });
+      return Object.keys(g).map(function (k) { return g[k]; });
+    }
+    function rowsOf(arr, head) {
+      arr.sort(function (a, b) { return b.T - a.T; });
+      var out = [head.concat(['Fisik', 'Logik', 'Total tiket', '% dari total', '% Fisik', 'Rata-rata umur PSB-ggn (hari)'])];
+      arr.forEach(function (o) { out.push(o.k.concat([o.F, o.L, o.T, r2(o.T / N * 100), o.T ? r2(o.F / o.T * 100) : 0, o.cu ? r2(o.su / o.cu) : ''])); });
+      var F = 0, L = 0; arr.forEach(function (o) { F += o.F; L += o.L; });
+      out.push(['TOTAL'].concat(head.slice(1).map(function () { return ''; })).concat([F, L, N, 100, r2(F / N * 100), '']));
+      return out;
+    }
+    var v = function (r, n) { var i = col(n); return i >= 0 ? (String(r[i] == null ? '' : r[i]).trim() || '(kosong)') : '(kosong)'; };
+    var tot = grp(function () { return ['NASIONAL']; })[0];
+    var per = iP >= 0 ? state.rows.map(function (r) { return String(r[iP] || ''); }).filter(Boolean).sort() : [];
+    var ring = [['Olahan FFG HSI'], ['File', (M.files || []).map(function (f) { return typeof f === 'string' ? f : f.name; }).join(', ')], ['Periode FFG', per.length ? per[0] + ' s.d. ' + per[per.length - 1] : '-'], ['Diperbarui', M.at || ''], [],
+      ['Total tiket FFG', N], ['Fisik', tot.F, r2(tot.F / N * 100) + '%'], ['Logik', tot.L, r2(tot.L / N * 100) + '%'], ['Rata-rata umur PSB ke gangguan (hari)', tot.cu ? r2(tot.su / tot.cu) : '-']];
+    var segG = {}, subG = {}; state.rows.forEach(function (r) { var s = seg(r), k = s.join('\u0001'); (segG[k] || (segG[k] = { k: s, n: 0 })).n++; var b = v(r, 'subsegmentasi'); subG[b] = (subG[b] || 0) + 1; });
+    var segRows = [['SEGMEN', 'SOLUSI', 'PENYEBAB', 'Jumlah tiket', '% dari total']].concat(Object.keys(segG).map(function (k) { return segG[k]; }).sort(function (a, b) { return b.n - a.n; }).map(function (o) { return o.k.concat([o.n, r2(o.n / N * 100)]); }));
+    var subRows = [['Subsegmentasi', 'Jumlah tiket', '% dari total']].concat(Object.keys(subG).sort(function (a, b) { return subG[b] - subG[a]; }).map(function (k) { return [k, subG[k], r2(subG[k] / N * 100)]; }));
+    var day = grp(function (r) { return [String(r[iP] || '').trim() || '(kosong)']; }).sort(function (a, b) { return a.k[0] < b.k[0] ? -1 : 1; });
+    var dayRows = [['periode_ffg', 'Fisik', 'Logik', 'Total tiket']].concat(day.map(function (o) { return [o.k[0], o.F, o.L, o.T]; }));
+    var h = state.header.filter(function (x) { return !/^(SEGMEN|SOLUSI|PENYEBAB)$/i.test(x.trim()); }), idx = h.map(function (x) { return state.header.indexOf(x); });
+    var det = [h.concat(['SEGMEN', 'SOLUSI', 'PENYEBAB'])]; state.rows.forEach(function (r) { det.push(idx.map(function (i) { var x = r[i]; return x == null ? '' : x; }).concat(seg(r))); });
+    var wb = XLSX.utils.book_new();
+    var add = function (name, aoa) { var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = (aoa[0] || []).map(function (_, i) { var w = 8; aoa.slice(0, 200).forEach(function (r) { var l = String(r[i] == null ? '' : r[i]).length; if (l > w) w = l; }); return { wch: Math.min(w + 2, 45) }; }); XLSX.utils.book_append_sheet(wb, ws, name); };
+    add('Ringkasan', ring);
+    add('Per Hari', dayRows);
+    add('Per Area', rowsOf(grp(function (r) { return [v(r, 'org_1')]; }), ['Area']));
+    add('Per Region', rowsOf(grp(function (r) { return [v(r, 'org_1'), v(r, 'org_2')]; }), ['Area', 'Region']));
+    add('Per Branch', rowsOf(grp(function (r) { return [v(r, 'org_1'), v(r, 'org_2'), v(r, 'org_3')]; }), ['Area', 'Region', 'Branch']));
+    add('Per STO', rowsOf(grp(function (r) { return [v(r, 'org_1'), v(r, 'org_2'), v(r, 'org_3'), v(r, 'sto')]; }), ['Area', 'Region', 'Branch', 'STO']));
+    add('Segmen', segRows);
+    add('Subsegmentasi', subRows);
+    add('Detail', det);
+    var tag = per.length ? per[per.length - 1] : new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    XLSX.writeFile(wb, 'Olahan_FFG_HSI_' + tag + '.xlsx');
+    toast('Excel olahan FFG didownload');
+  }
   function exportCsv() {
     var seg = segmenOf(), h = state.header.filter(function (x) { return !/^(SEGMEN|SOLUSI|PENYEBAB)$/i.test(x.trim()); });
     var idx = h.map(function (x) { return state.header.indexOf(x); });
@@ -3858,6 +3903,7 @@ if(xr(e,"index.xml"))throw new Error("Unsupported NUMBERS 09 file");throw new Er
     dz.ondrop = function (e) { e.preventDefault(); dz.classList.remove('over'); onFiles(Array.prototype.slice.call(e.dataTransfer.files)); };
     $('ffgSearch').oninput = renderDetail;
     $('ffgCsv').onclick = exportCsv;
+    $('ffgXlsx').onclick = exportXlsx;
     $('ffgClear').onclick = function () {
       var b = this; if (!b._armed) { b._armed = true; b._t = b.textContent; b.textContent = 'Klik lagi untuk menghapus'; setTimeout(function () { if (b._armed) { b._armed = false; b.textContent = b._t; } }, 4000); return; }
       b._armed = false; b.textContent = b._t; state = { rows: [], header: [], meta: null }; dbDel().then(function () { render(); fire(); $('ffgProg').textContent = 'Data dihapus.'; });
