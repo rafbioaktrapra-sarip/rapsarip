@@ -968,6 +968,35 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     return { s1i: s1i.join('\n'), s1a: s1a.join('\n'), s3i: s3i.join('\n'), s3a: s3a.join('\n'), prog: prog, rca: E.b5.map(rca), atbt: E.b5.map(atbt) };
   }
 
+  /* ---------- Excel olahan ---------- */
+  function buildXLSX() {
+    if (!EV || !RAW) return toast('Upload detail dulu', true);
+    var E = EV, N = E.N, t = E.tgt, r2 = function (v) { return v == null || isNaN(v) ? null : Math.round(v * 100) / 100; };
+    var row = function (nm, a) { return [nm, a.pi, a.ps, a.saldo, a.fo, a.pel, a.tek, a.lain, r2(a.real), r2(a.real / t * 100), r2(pc(a.saldo, a.pi)), r2(pc(a.fo, a.pi))]; };
+    var HD = ['PI', 'PS', 'Saldo PI', 'FO', 'FO Pelanggan', 'FO Teknik', 'FO Lainnya', 'Real PS/PI %', 'Ach %', '% Saldo PI', '% FO'];
+    var wb = XLSX.utils.book_new(), add = function (nm, aoa, w) { var ws = XLSX.utils.aoa_to_sheet(aoa); ws['!cols'] = (w || []).map(function (x) { return { wch: x }; }); XLSX.utils.book_append_sheet(wb, ws, nm); };
+    add('Ringkasan', [['Evaluasi PS/PI HSI'], ['Periode', E.cur], ['Cut-off', E.cutoff || '-'], ['Target %', t], [], ['Level'].concat(HD), row('NASIONAL', N), [],
+      ['Saldo PI sudah STARTWORK', N.sw], ['Saldo PI Provisioning Issued', N.prov], ['Saldo PI ACT_COM', N.actc], ['FO Pending', E.pending], ['Prognosa PS/PI %', r2(E.progReal)], ['Prognosa Ach %', r2(E.progAch)]], [28, 12, 10, 10, 8, 12, 10, 10, 12, 8, 10, 8]);
+    add('Per Area', [['Area', 'Nama'].concat(HD)].concat(AREAS.map(function (a) { var x = row(a, E.area[a]); return [x[0], AREA_NM[a] || ''].concat(x.slice(1)); })).concat([['TOTAL', ''].concat(row('', N).slice(1))]), [10, 20, 9, 9, 9, 8, 12, 10, 10, 12, 8, 10, 8]);
+    var byB = {}; RAW.rows.forEach(function (r) { (byB[r.br] = byB[r.br] || { area: r.area, rows: [] }).rows.push(r); });
+    var brs = Object.keys(byB).map(function (b) { var a = agg(byB[b].rows); a.name = b; a.area = byB[b].area; return a; }).sort(function (x, y) { return x.real - y.real || y.pi - x.pi; });
+    add('Per Branch', [['Rank (terendah)', 'Area', 'Branch'].concat(HD)].concat(brs.map(function (b, i) { return [i + 1, b.area].concat(row(b.name, b)); })), [8, 10, 22, 8, 8, 8, 6, 10, 9, 9, 11, 7, 9, 7]);
+    var byS = {}; RAW.rows.forEach(function (r) { (byS[r.sto] = byS[r.sto] || { br: r.br, area: r.area, rows: [] }).rows.push(r); });
+    var stos = Object.keys(byS).map(function (s) { var a = agg(byS[s].rows); a.name = s; a.br = byS[s].br; a.area = byS[s].area; return a; }).sort(function (x, y) { return x.real - y.real || y.pi - x.pi; });
+    add('Per STO', [['Area', 'Branch', 'STO'].concat(HD)].concat(stos.map(function (s) { return [s.area, s.br].concat(row(s.name, s)); })), [10, 22, 8, 8, 8, 8, 6, 10, 9, 9, 11, 7, 9, 7]);
+    var b5 = [['Branch', 'PS/PI %', 'Periode lalu %', 'Saldo PI', 'Saldo per STO', 'FO', 'FO per STO', 'Kendala pelanggan', 'Kendala teknik']];
+    var top = function (arr) { return (arr || []).slice(0, 5).map(function (x) { return x.k + ' (' + x.n + ')'; }).join(', '); };
+    E.b5.forEach(function (b) { b5.push([b.name, r2(b.real), b.prev == null ? null : r2(b.prev), b.saldo, top(b.salSto), b.fo, top(b.foSto), top(b.subPel), top(b.subTek)]); });
+    add('Bottom 5', b5, [18, 9, 12, 9, 30, 6, 30, 34, 34]);
+    var kd = [['Kelompok', 'Kendala (SUBERRORCODE)', 'Jumlah', '% dari kelompok']];
+    [['PELANGGAN', E.topPel], ['TEKNIK', E.topTek]].forEach(function (g) { var tot = g[1].reduce(function (s, x) { return s + x.n; }, 0); g[1].forEach(function (x) { kd.push([g[0], x.k, x.n, r2(pc(x.n, tot))]); }); });
+    add('Kendala FO', kd, [12, 36, 8, 14]);
+    var GN = { PS: 'PS', SALDO: 'Saldo PI', FO: 'FO' }, KN = { PEL: 'Kendala Pelanggan', TEK: 'Kendala Teknik', LAIN: 'Kendala Lainnya' };
+    add('Detail', [['ORDER_ID', 'Area', 'Branch', 'STO', 'KELOMPOK_STATUS', 'Kategori', 'Kelompok kendala (FO)', 'SUBERRORCODE', 'STATUS_BIMA', 'STATUS_RESUME']].concat(RAW.rows.map(function (r) { return [r.id, r.area, r.br, r.sto, r.ks, GN[r.g], r.g === 'FO' ? KN[r.kk] : '', r.sub, r.bima, r.sr]; })), [14, 9, 20, 7, 14, 9, 18, 26, 12, 30]);
+    XLSX.writeFile(wb, 'Olahan_PS_PI_' + String(E.cur).replace(/\W+/g, '_') + '.xlsx', { compression: true });
+    toast('Excel olahan PS/PI dibuat');
+  }
+
   /* ---------- tampilan ---------- */
   function render() {
     dropPV();
@@ -1526,6 +1555,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
     $('ppTgt').value = H.target || 95;
     $('ppReset').addEventListener('click', function () { if (!EV) return; TX = null; render(); toast('Teks dikembalikan ke versi otomatis'); });
     $('ppPpt').addEventListener('click', buildPPT);
+    $('ppXlsx').addEventListener('click', buildXLSX);
     $('ppPvBtn').addEventListener('click', openPreview);
     $('ppSave').addEventListener('click', saveCurrent);
     $('ppHist').addEventListener('change', function (e) { var t = e.target, v = t.value;
@@ -2209,7 +2239,7 @@ window.__logout=function(){try{sessionStorage.removeItem(KEY);}catch(x){}documen
 <div class="pp-grid"><div><div class="od-tl">Realisasi PS/PI per Area (%)</div><div class="scroll" id="ppArea"></div></div><div><div class="od-tl">Bottom 5 Branch</div><div class="scroll" id="ppBot"></div></div></div>
 <div class="od-tl" style="margin-top:16px">3. Teks slide (otomatis dari detail, boleh diedit)</div>
 <div class="pp-texts" id="ppTexts"></div>
-<div class="od-btns" style="margin-top:14px"><button class="btn big" id="ppPvBtn" type="button">&#128065; Preview &amp; edit slide</button><button class="btn big ghost" id="ppPpt" type="button">&#11015; Download PPT</button><button class="btn ghost" id="ppSave" type="button">&#128190; Simpan periode ini ke riwayat</button><button class="btn ghost" id="ppReset" type="button">&#8635; Kembalikan teks otomatis</button></div>
+<div class="od-btns" style="margin-top:14px"><button class="btn big" id="ppPvBtn" type="button">&#128065; Preview &amp; edit slide</button><button class="btn big ghost" id="ppPpt" type="button">&#11015; Download PPT</button><button class="btn big ghost" id="ppXlsx" type="button">&#128202; Download Excel olahan</button><button class="btn ghost" id="ppSave" type="button">&#128190; Simpan periode ini ke riwayat</button><button class="btn ghost" id="ppReset" type="button">&#8635; Kembalikan teks otomatis</button></div>
 </div>
 <div class="card pp-hc" id="ppHC"></div>
 <details class="pp-hist" id="ppHist"><summary>Riwayat untuk grafik & tabel tren (bisa diedit)</summary>
